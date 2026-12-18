@@ -619,7 +619,15 @@ private fun EditorScreen(
                         val dragging = draggingCardId == card.id
                         Box(
                             modifier = Modifier
-                                .animateItem()
+                                // No placement animation for the dragged card:
+                                // its layout slot snaps while dragOffsetX is
+                                // compensated, keeping it glued to the finger.
+                                // Animating it too caused a visible jump.
+                                .animateItem(
+                                    fadeInSpec = if (dragging) null else tween(220),
+                                    placementSpec = if (dragging) null else tween(220),
+                                    fadeOutSpec = if (dragging) null else tween(220),
+                                )
                                 .size(width = 76.dp, height = 104.dp)
                                 .zIndex(if (dragging) 1f else 0f)
                                 .graphicsLayer {
