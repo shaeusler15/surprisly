@@ -71,10 +71,11 @@ die normale Installation ist das nicht nötig.
 
 ## ✨ Was kann die App?
 
-- **Assistent:** Ein paar Fragen beantworten (Anlass, für wen, Ton,
-  Länge, Fotos, Theme) – die App baut daraus eine fertige Überraschung
-  mit passenden Texten, die du nur noch anpassen musst. Leer starten
-  geht natürlich auch.
+- **Assistent:** Ein paar Fragen beantworten (12 Anlässe von Geburtstag
+  bis Hochzeit, für wen, Ton, Länge, Fotos, persönliche Erinnerung,
+  Theme) – die App baut daraus eine fertige Überraschung mit passenden
+  Texten, die du nur noch anpassen musst. Mit „🎲 Andere Texte“ gibt es
+  neue Text-Kombinationen. Leer starten geht natürlich auch.
 - **Story-Karten erstellen:** Cover, Text, Foto, Text+Foto und Finale –
   wie eine kleine Geschichte zum Durchtippen, mit Fortschrittsbalken,
   weichen Übergängen und Konfetti am Ende.

@@ -52,6 +52,31 @@ class WizardTest {
     }
 
     @Test
+    fun `twelve occasions available`() {
+        assertEquals(12, WizardOccasion.entries.size)
+    }
+
+    @Test
+    fun `variant reshuffles the middle texts`() {
+        val first = generateSurprise(WizardAnswers(withPhotos = false, variant = 0))
+        val second = generateSurprise(WizardAnswers(withPhotos = false, variant = 1))
+        assertTrue(
+            first.cards.map { it.headline } != second.cards.map { it.headline },
+        )
+    }
+
+    @Test
+    fun `personal memory becomes its own card`() {
+        val surprise = generateSurprise(
+            WizardAnswers(memory = "An den Abend am See …", withPhotos = false),
+        )
+        assertTrue(surprise.cards.any { it.bodyText == "An den Abend am See …" })
+
+        val without = generateSurprise(WizardAnswers(withPhotos = false))
+        assertTrue(without.cards.none { it.headline.contains("💭") })
+    }
+
+    @Test
     fun `theme suggestion follows tone and occasion`() {
         assertEquals("playful", suggestedThemeSlug(WizardAnswers(tone = WizardTone.FUNNY)))
         assertEquals("minimal", suggestedThemeSlug(WizardAnswers(tone = WizardTone.SHORT)))

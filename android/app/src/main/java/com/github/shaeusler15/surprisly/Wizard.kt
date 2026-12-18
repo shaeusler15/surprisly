@@ -57,6 +57,12 @@ enum class WizardOccasion(val label: String, val emoji: String) {
     JUST_BECAUSE("Einfach so", "💌"),
     CHEER_UP("Aufmunterung", "🌈"),
     CHRISTMAS("Weihnachten", "🎄"),
+    WEDDING("Hochzeit", "💍"),
+    BABY("Baby", "👶"),
+    FAREWELL("Abschied", "👋"),
+    APOLOGY("Entschuldigung", "🕊️"),
+    GET_WELL("Gute Besserung", "🍀"),
+    VALENTINE("Valentinstag", "💘"),
 }
 
 enum class WizardRelation(val label: String, val emoji: String) {
@@ -87,6 +93,10 @@ data class WizardAnswers(
     val length: WizardLength = WizardLength.MEDIUM,
     val withPhotos: Boolean = true,
     val themeSlug: String = "warm",
+    /** Optional personal memory, becomes its own card when filled in. */
+    val memory: String = "",
+    /** Text variant; reshuffling picks another combination of texts. */
+    val variant: Int = 0,
 )
 
 /** Theme that fits the answers, used as the pre-selected suggestion. */
@@ -98,6 +108,11 @@ fun suggestedThemeSlug(answers: WizardAnswers): String = when {
     answers.occasion == WizardOccasion.ANNIVERSARY -> "sonnenuntergang"
     answers.occasion == WizardOccasion.CHEER_UP -> "fruehling"
     answers.occasion == WizardOccasion.CHRISTMAS -> "elegant"
+    answers.occasion == WizardOccasion.WEDDING -> "elegant"
+    answers.occasion == WizardOccasion.BABY -> "fruehling"
+    answers.occasion == WizardOccasion.FAREWELL -> "sonnenuntergang"
+    answers.occasion == WizardOccasion.GET_WELL -> "fruehling"
+    answers.occasion == WizardOccasion.VALENTINE -> "warm"
     else -> "warm"
 }
 
@@ -350,6 +365,230 @@ private fun occasionTexts(answers: WizardAnswers): Triple<CardText, List<CardTex
                 if (short) "Genieß die Feiertage." else "Hab wunderbare Feiertage und einen guten Start ins neue Jahr.",
             ),
         )
+
+        WizardOccasion.WEDDING -> Triple(
+            CardText(
+                if (name.isEmpty()) "Ihr habt Ja gesagt! 💍" else "Alles Liebe, $name! 💍",
+                when {
+                    funny -> "Offiziell vom Markt. Inoffiziell: Beste Entscheidung ever – und ich durfte dabei sein!"
+                    poetic -> "Zwei Wege, ein Ziel. Heute beginnt euer schönstes Kapitel."
+                    short -> "Herzlichen Glückwunsch zur Hochzeit."
+                    else -> "Was für ein Tag! Ich wollte euch noch einmal richtig gratulieren."
+                },
+            ),
+            listOf(
+                CardText(
+                    "Man sieht es euch an",
+                    "Dieses Strahlen, wenn ihr euch anschaut – das kann man nicht spielen. Das ist echt.",
+                ),
+                CardText(
+                    "Mein Wunsch für euch",
+                    when {
+                        funny -> "Einen Kühlschrank, der nie leer ist, Streit nur über Kleinigkeiten und Versöhnung immer vor dem Schlafengehen."
+                        poetic -> "Möge eure Liebe wachsen wie ein Baum: mit tiefen Wurzeln und einem Dach aus gemeinsamen Erinnerungen."
+                        else -> "Gesundheit, Geduld füreinander und ganz viele Momente, in denen ihr denkt: Genau richtig so."
+                    },
+                ),
+                CardText(
+                    "Für die stürmischen Tage",
+                    "Es wird Tage geben, die schwer sind. Erinnert euch dann an heute – und daran, warum ihr euch füreinander entschieden habt.",
+                ),
+                CardText(
+                    "Und jetzt: feiern!",
+                    "Dieser Tag gehört euch. Tanzt, lacht, esst zu viel Kuchen – ihr habt es euch verdient.",
+                ),
+            ),
+            CardText(
+                "Auf eure Liebe! 🥂",
+                if (short) "Alles Gute für euren gemeinsamen Weg." else "Herzlichen Glückwunsch – auf viele glückliche Jahre zu zweit!",
+            ),
+        )
+
+        WizardOccasion.BABY -> Triple(
+            CardText(
+                if (name.isEmpty()) "Willkommen, kleines Wunder! 👶" else "Willkommen, $name! 👶",
+                when {
+                    funny -> "Achtung, neuer Chef im Haus: winzig, laut und absolut unwiderstehlich."
+                    poetic -> "Ein neues Leben beginnt – und mit ihm eine Liebe, die man vorher nicht kannte."
+                    short -> "Herzlichen Glückwunsch zum Baby!"
+                    else -> "So klein und schon so sehr geliebt. Herzlichen Glückwunsch!"
+                },
+            ),
+            listOf(
+                CardText(
+                    "Was für ein Geschenk",
+                    "Zehn kleine Finger, zehn kleine Zehen – und ein ganzes Universum an Möglichkeiten.",
+                ),
+                CardText(
+                    "Für die frischgebackenen Eltern",
+                    when {
+                        funny -> "Schlaf wird ab jetzt in Häppchen serviert. Aber jeder einzelne Blick entschädigt für alles."
+                        else -> "Ihr werdet müde sein, überwältigt und überglücklich – manchmal alles gleichzeitig. Und ihr macht das großartig."
+                    },
+                ),
+                CardText(
+                    "Mein Wunsch für euch",
+                    "Gesundheit, ruhige Nächte (so oft es geht) und unzählige erste Male, die ihr nie vergesst.",
+                ),
+                CardText(
+                    "Kleiner Mensch, große Welt",
+                    "Möge dein Leben voller Liebe, Lachen und Menschen sein, die dich feiern – so wie wir heute.",
+                ),
+            ),
+            CardText(
+                "Willkommen auf der Welt! 🎈",
+                if (short) "Alles Gute für eure kleine Familie." else "Wir freuen uns so sehr, dass du da bist.",
+            ),
+        )
+
+        WizardOccasion.FAREWELL -> Triple(
+            CardText(
+                hey,
+                when {
+                    funny -> "Bevor du dich aus dem Staub machst: Hier ist dein offizielles Abschieds-Paket. Tränen optional."
+                    poetic -> "Jeder Abschied ist ein Anfang, den man noch nicht kennt."
+                    short -> "Zum Abschied ein paar Worte."
+                    else -> "Bevor du gehst, wollte ich dir noch was sagen."
+                },
+            ),
+            listOf(
+                CardText(
+                    "Danke für die gemeinsame Zeit",
+                    "Für die Gespräche, das Lachen und alles, was wir zusammen erlebt und geschafft haben.",
+                ),
+                CardText(
+                    "Du wirst fehlen",
+                    when {
+                        funny -> "Wer soll jetzt meine schlechten Witze ertragen? Die Stelle ist offiziell unbesetzbar."
+                        else -> "Es wird stiller werden ohne dich. Aber ich gönne dir jeden Schritt, der jetzt kommt."
+                    },
+                ),
+                CardText(
+                    "Für deinen neuen Weg",
+                    "Ich wünsche dir Menschen, die dich so schätzen, wie wir es tun – und Aufgaben, die dich wachsen lassen.",
+                ),
+                CardText(
+                    "Das ist kein Lebewohl",
+                    "Nur ein „Bis bald“. Melde dich, komm vorbei, bleib in Kontakt – die Tür steht immer offen.",
+                ),
+            ),
+            CardText(
+                "Alles Gute! 👋",
+                if (short) "Mach's gut – und bleib, wie du bist." else "Viel Erfolg und Glück auf deinem neuen Weg. Du schaffst das!",
+            ),
+        )
+
+        WizardOccasion.APOLOGY -> Triple(
+            CardText(
+                hey,
+                when {
+                    funny -> "Ich habe Mist gebaut. Großer Mist. Hier kommt die offizielle Entschuldigung – ohne Ausreden."
+                    short -> "Es tut mir leid. Wirklich."
+                    poetic -> "Manchmal verletzen wir die Menschen, die uns am wichtigsten sind. Das wollte ich nie."
+                    else -> "Mir geht etwas im Kopf herum, und ich muss es dir sagen:"
+                },
+            ),
+            listOf(
+                CardText(
+                    "Es tut mir leid",
+                    "Für das, was passiert ist – und dafür, wie es sich für dich angefühlt haben muss.",
+                ),
+                CardText(
+                    "Keine Ausreden",
+                    "Ich könnte erklären, warum. Aber wichtiger ist: Es war nicht okay, und ich übernehme die Verantwortung dafür.",
+                ),
+                CardText(
+                    "Du bist mir wichtig",
+                    when {
+                        poetic -> "Unsere Verbindung bedeutet mir mehr als mein Stolz. Deshalb stehe ich hier – ehrlich und ohne Maske."
+                        else -> "Unsere Beziehung bedeutet mir zu viel, als dass ich das einfach so stehen lassen könnte."
+                    },
+                ),
+                CardText(
+                    "Was ich mir wünsche",
+                    "Dass wir darüber reden können – in deinem Tempo. Und dass ich es wieder gutmachen darf.",
+                ),
+            ),
+            CardText(
+                "Verzeih mir. 🕊️",
+                if (short) "Ich meine es ernst." else "Danke, dass du dir das hier angeschaut hast. Das bedeutet mir viel.",
+            ),
+        )
+
+        WizardOccasion.GET_WELL -> Triple(
+            CardText(
+                hey,
+                when {
+                    funny -> "Krankenbesuch per Karte: Ich bringe gute Laune, keine Viren. Versprochen."
+                    short -> "Gute Besserung! Ich denk an dich."
+                    poetic -> "Ruhe dich aus, sammle Kraft – die Welt wartet, bis du wieder da bist."
+                    else -> "Ich hab gehört, dir geht es nicht gut. Deshalb kommt hier eine Portion Genesungswünsche."
+                },
+            ),
+            listOf(
+                CardText(
+                    "Erstmal: Gute Besserung",
+                    "Ich wünsche dir, dass es jeden Tag ein bisschen besser wird – und du bald wieder ganz die/der Alte bist.",
+                ),
+                CardText(
+                    "Kein Stress, nur Ruhe",
+                    when {
+                        funny -> "Doktoranweisung von mir: Sofa, Tee, Serie. Arbeiten ist streng verboten."
+                        else -> "Lass alles liegen, was warten kann. Jetzt zählt nur, dass du wieder gesund wirst."
+                    },
+                ),
+                CardText(
+                    "Wenn du was brauchst",
+                    "Einkaufen, Suppe bringen, einfach nur Gesellschaft – sag Bescheid, ich bin da.",
+                ),
+                CardText(
+                    "Wir vermissen dich",
+                    "Es ist einfach nicht dasselbe ohne dich. Werd schnell wieder gesund!",
+                ),
+            ),
+            CardText(
+                "Gute Besserung! 🍀",
+                if (short) "Pass auf dich auf." else "Ich drücke dir die Daumen und denke an dich.",
+            ),
+        )
+
+        WizardOccasion.VALENTINE -> Triple(
+            CardText(
+                if (name.isEmpty()) "Für dich. 💘" else "Für dich, $name. 💘",
+                when {
+                    funny -> "Achtung, Kitsch-Alarm: Diese Karte enthält 100 % Gefühl und 0 % Ironie. Fast."
+                    poetic -> "Manche Menschen sind wie Sterne: Man sieht sie nicht immer, aber sie sind da – und sie leuchten."
+                    short -> "Nur für dich. Zum Valentinstag."
+                    else -> "Heute ist Valentinstag – und ich wollte dir zeigen, was du mir bedeutest."
+                },
+            ),
+            listOf(
+                CardText(
+                    "Du bist mein Lieblingsmensch",
+                    "Der Erste, dem ich gute Nachrichten erzählen will. Und der, bei dem schlechte Tage halb so schlimm sind.",
+                ),
+                CardText(
+                    "Was ich an dir liebe",
+                    when {
+                        poetic -> "Dein Lachen ist mein Lieblingslied, deine Nähe mein Zuhause."
+                        funny -> "Alles. Sogar deine Macken. Vor allem deine Macken, wenn ich ehrlich bin."
+                        else -> "Deine Art, die Welt zu sehen. Dein Humor. Und dass du mich zum Lachen bringst, selbst wenn mir nicht danach ist."
+                    },
+                ),
+                CardText(
+                    "Erinnerst du dich?",
+                    "An unseren Moment, in dem alles andere egal war? Genau davon will ich noch viel mehr mit dir.",
+                ),
+                CardText(
+                    "Nicht nur heute",
+                    "Valentinstag ist einmal im Jahr. Aber dankbar für dich bin ich jeden Tag.",
+                ),
+            ),
+            CardText(
+                "Ich liebe dich. ❤️",
+                if (short) "Heute und an allen anderen Tagen auch." else "Danke, dass es dich gibt – heute und jeden Tag.",
+            ),
+        )
     }
 }
 
@@ -376,20 +615,52 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
         emptySet()
     }
 
+    // Extra texts every occasion can fall back to, so reshuffling the
+    // variant really changes the combination instead of just reordering.
+    val extras = listOf(
+        CardText(
+            "Noch eine Sache",
+            "Man sagt es viel zu selten, deshalb hier schwarz auf weiß: Schön, dass es dich gibt.",
+        ),
+        CardText(
+            "Kleine Erinnerung",
+            "Denk an den Moment, in dem wir beide lachen mussten und nicht mehr aufhören konnten. Genau solche will ich noch viele mit dir.",
+        ),
+        CardText(
+            "Von Herzen",
+            "Was auch immer kommt: Ich bin froh, dass unsere Wege sich gekreuzt haben.",
+        ),
+    )
+    val pool = middles + extras
+    val offset = if (pool.isEmpty()) 0 else ((answers.variant % pool.size) + pool.size) % pool.size
+    val rotated = pool.drop(offset) + pool.take(offset)
+
     val cards = mutableListOf<StoryCard>()
     cards += StoryCard(CardType.COVER, headline = cover.headline, bodyText = cover.body)
     var textIndex = 0
+    var memoryPlaced = false
     for (slot in 0 until middleCount) {
-        if (slot in photoSlots) {
-            cards += StoryCard(
+        when {
+            slot in photoSlots -> cards += StoryCard(
                 CardType.TEXT_IMAGE,
                 headline = "Ein Lieblingsmoment 📸",
                 bodyText = "Hier passt ein Foto von euch hin – im Editor einfach auf „Bild auswählen“ tippen.",
             )
-        } else {
-            val text = middles[textIndex % middles.size]
-            textIndex++
-            cards += StoryCard(CardType.TEXT, headline = text.headline, bodyText = text.body)
+
+            answers.memory.isNotBlank() && !memoryPlaced -> {
+                memoryPlaced = true
+                cards += StoryCard(
+                    CardType.TEXT,
+                    headline = "Erinnerst du dich? 💭",
+                    bodyText = answers.memory.trim(),
+                )
+            }
+
+            else -> {
+                val text = rotated[textIndex % rotated.size]
+                textIndex++
+                cards += StoryCard(CardType.TEXT, headline = text.headline, bodyText = text.body)
+            }
         }
     }
     cards += StoryCard(CardType.FINALE, headline = finale.headline, bodyText = finale.body)
@@ -401,7 +672,7 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
 // Wizard UI
 // ---------------------------------------------------------------------------
 
-private const val WIZARD_STEPS = 6
+private const val WIZARD_STEPS = 7
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -541,6 +812,28 @@ fun WizardScreen(
                     ) { next(answers.copy(withPhotos = false)) }
                 }
 
+                5 -> {
+                    WizardQuestion(
+                        "Eine persönliche Erinnerung?",
+                        "Optional – sie wird als eigene Karte „Erinnerst du dich? 💭“ eingebaut. " +
+                            "Leer lassen geht auch.",
+                    )
+                    OutlinedTextField(
+                        value = answers.memory,
+                        onValueChange = { answers = answers.copy(memory = it) },
+                        label = { Text("Eure Erinnerung (optional)") },
+                        placeholder = {
+                            Text("z. B. An den Abend am See, als wir bis zum Sonnenaufgang geredet haben …")
+                        },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { next(answers) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (answers.memory.isBlank()) "Überspringen" else "Weiter")
+                    }
+                }
+
                 else -> {
                     WizardQuestion("Welches Theme?", "Vorausgewählt ist, was zu deinen Antworten passt. Ändern geht jederzeit im Editor.")
                     SurpriseThemes.forEach { theme ->
@@ -603,6 +896,11 @@ fun WizardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
+                    OutlinedButton(
+                        onClick = { answers = answers.copy(variant = answers.variant + 1) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("🎲 Andere Texte") }
+                    Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { onCreate(generateSurprise(answers)) },
                         modifier = Modifier.fillMaxWidth(),
