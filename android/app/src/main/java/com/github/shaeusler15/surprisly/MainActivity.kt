@@ -3,6 +3,13 @@ package com.github.shaeusler15.surprisly
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -13,6 +20,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,8 +65,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,13 +78,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -454,6 +469,12 @@ private fun EditorScreen(
     onPreview: () -> Unit,
 ) {
     var selectedIndex by remember(surprise.id) { mutableIntStateOf(0) }
+
+    // Drag & drop in the card strip (long-press, then drag sideways).
+    var draggingCardId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    val currentSurprise by rememberUpdatedState(surprise)
+    val cardStepPx = with(LocalDensity.current) { 84.dp.toPx() }
     val safeIndex = selectedIndex.coerceIn(0, (surprise.cards.size - 1).coerceAtLeast(0))
     val selectedCard = surprise.cards.getOrNull(safeIndex)
 
@@ -588,15 +609,27 @@ private fun EditorScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Karten (${surprise.cards.size}) — antippen zum Bearbeiten",
+                    "Karten (${surprise.cards.size}) — antippen zum Bearbeiten, " +
+                        "lange drücken und ziehen zum Sortieren",
                     fontWeight = FontWeight.SemiBold,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(surprise.cards, key = { _, card -> card.id }) { index, card ->
                         val selected = index == safeIndex
+                        val dragging = draggingCardId == card.id
                         Box(
                             modifier = Modifier
+                                .animateItem()
                                 .size(width = 76.dp, height = 104.dp)
+                                .zIndex(if (dragging) 1f else 0f)
+                                .graphicsLayer {
+                                    if (dragging) {
+                                        translationX = dragOffsetX
+                                        scaleX = 1.06f
+                                        scaleY = 1.06f
+                                        shadowElevation = 12f
+                                    }
+                                }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Brush.verticalGradient(surprise.theme.gradient))
                                 .border(
@@ -609,6 +642,50 @@ private fun EditorScreen(
                                     shape = RoundedCornerShape(14.dp),
                                 )
                                 .clickable { selectedIndex = index }
+                                .pointerInput(card.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            draggingCardId = card.id
+                                            dragOffsetX = 0f
+                                            selectedIndex = currentSurprise.cards
+                                                .indexOfFirst { it.id == card.id }
+                                        },
+                                        onDragEnd = {
+                                            draggingCardId = null
+                                            dragOffsetX = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingCardId = null
+                                            dragOffsetX = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetX += dragAmount.x
+                                            val steps = (dragOffsetX / cardStepPx)
+                                                .roundToInt()
+                                            if (steps != 0) {
+                                                val cards = currentSurprise.cards
+                                                val from = cards.indexOfFirst {
+                                                    it.id == card.id
+                                                }
+                                                val to = (from + steps).coerceIn(
+                                                    0,
+                                                    cards.lastIndex,
+                                                )
+                                                if (from >= 0 && to != from) {
+                                                    onChange(
+                                                        currentSurprise.copy(
+                                                            cards = cards.moved(from, to),
+                                                        ),
+                                                    )
+                                                    selectedIndex = to
+                                                    dragOffsetX -=
+                                                        (to - from) * cardStepPx
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
                                 .padding(8.dp),
                         ) {
                             Column {
@@ -851,18 +928,43 @@ private fun StoryPreview(
                 }
             }
 
-            StoryCardContent(
-                card = card,
-                theme = theme,
-                onPrimaryAction = when {
-                    !fullscreen -> null
-                    card.type == CardType.COVER -> ({ onIndexChange((index + 1).coerceAtMost(surprise.cards.lastIndex)) })
-                    card.type == CardType.FINALE -> ({ onIndexChange(0) })
-                    else -> null
+            // Direction-aware slide + fade between cards, like the web viewer.
+            var previousIndex by remember(surprise.id) { mutableIntStateOf(index) }
+            val direction = if (index >= previousIndex) 1 else -1
+            LaunchedEffect(index) { previousIndex = index }
+            AnimatedContent(
+                targetState = index,
+                transitionSpec = {
+                    (slideInHorizontally(tween(320)) { it / 3 * direction } +
+                        fadeIn(tween(320))) togetherWith
+                        (slideOutHorizontally(tween(320)) { -it / 3 * direction } +
+                            fadeOut(tween(320)))
                 },
+                label = "cardTransition",
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
+            ) { animatedIndex ->
+                val animatedCard = surprise.cards.getOrNull(animatedIndex)
+                if (animatedCard != null) {
+                    StoryCardContent(
+                        card = animatedCard,
+                        theme = theme,
+                        // In fullscreen the real button is an overlay above
+                        // the tap zones (see below); the editor preview
+                        // shows the decorative pill inside the card.
+                        showActionPill = !fullscreen,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        if (fullscreen && card.type == CardType.FINALE) {
+            ConfettiOverlay(
+                colors = theme.gradient + theme.accentColor,
+                restartKey = card.id to index,
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
@@ -886,6 +988,32 @@ private fun StoryPreview(
                         indication = null,
                     ) { onIndexChange((index + 1).coerceAtMost(surprise.cards.lastIndex)) },
             )
+        }
+
+        // Real primary button ABOVE the tap zones — inside the card it
+        // would never receive the click (tap zones cover the screen).
+        if (fullscreen &&
+            (card.type == CardType.COVER || card.type == CardType.FINALE)
+        ) {
+            Button(
+                onClick = {
+                    if (card.type == CardType.COVER) {
+                        onIndexChange(
+                            (index + 1).coerceAtMost(surprise.cards.lastIndex),
+                        )
+                    } else {
+                        onIndexChange(0)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 56.dp),
+            ) {
+                Text(
+                    if (card.type == CardType.COVER) "Öffnen" else "Nochmal ansehen",
+                    fontSize = 17.sp,
+                )
+            }
         }
 
         if (onClose != null) {
@@ -918,7 +1046,7 @@ private fun PreviewScreen(surprise: Surprise, onClose: () -> Unit) {
 private fun StoryCardContent(
     card: StoryCard,
     theme: SurpriseTheme,
-    onPrimaryAction: (() -> Unit)?,
+    showActionPill: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val headline: @Composable () -> Unit = {
@@ -1012,10 +1140,12 @@ private fun StoryCardContent(
                 }
             }
             Spacer(Modifier.height(28.dp))
-            val label = if (card.type == CardType.COVER) "Öffnen" else "Nochmal ansehen"
-            if (onPrimaryAction != null) {
-                Button(onClick = onPrimaryAction) { Text(label, fontSize = 17.sp) }
-            } else {
+            if (showActionPill) {
+                val label = if (card.type == CardType.COVER) {
+                    "Öffnen"
+                } else {
+                    "Nochmal ansehen"
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -1024,6 +1154,9 @@ private fun StoryCardContent(
                 ) {
                     Text(label, color = theme.onAccentColor, fontWeight = FontWeight.SemiBold)
                 }
+            } else {
+                // Keeps the layout stable; the real button is an overlay.
+                Spacer(Modifier.height(52.dp))
             }
         }
 

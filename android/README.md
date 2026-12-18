@@ -37,8 +37,13 @@ Server.
   Backups aus neueren App-Versionen werden mit verständlicher
   Meldung abgelehnt.
 
-Offene Themen danach: Drag-&-Drop-Sortierung statt Buttons,
-Konfetti/Animationen in der App-Vorschau, mehr Themes, Release-Setup
+- **Drag & Drop:** Karten in der Editor-Leiste lange drücken und
+  seitlich ziehen (Buttons bleiben als Alternative).
+- **Animationen & Konfetti:** richtungsabhängige Slide-/Fade-
+  Übergänge zwischen den Karten und Konfetti-Regen auf der
+  Finale-Karte in der Vollbild-Vorschau.
+
+Offene Themen danach: mehr Themes/eigene Farben, Release-Setup
 (signierte APK/GitHub Release wie beim Soundboard) und optional
 später der geschützte Teilen-Link über Supabase (Sprint 3).
 
