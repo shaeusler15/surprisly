@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -500,7 +501,8 @@ private fun EditorScreen(
 
     // Photo picker: image is copied locally, compressed to max 1600 px.
     val scope = rememberCoroutineScope()
-    var pendingImageCardId by remember { mutableStateOf<String?>(null) }
+    var pendingImageCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageError by remember { mutableStateOf<String?>(null) }
     val imagePickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -508,12 +510,22 @@ private fun EditorScreen(
         pendingImageCardId = null
         if (uri != null && cardId != null) {
             scope.launch {
-                val fileName = withContext(Dispatchers.IO) {
-                    Images.importImage(context, uri, cardId)
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        Images.importImage(context, uri, cardId)
+                    }
                 }
                 val card = surprise.cards.firstOrNull { it.id == cardId }
-                if (fileName != null && card != null) {
-                    updateCard(card.copy(imageUri = fileName))
+                result.onSuccess { fileName ->
+                    if (card != null) {
+                        updateCard(card.copy(imageUri = fileName))
+                    } else {
+                        imageError = "Die Karte wurde nicht mehr gefunden."
+                    }
+                }
+                result.onFailure { error ->
+                    imageError = error.message
+                        ?: "Das Bild konnte nicht übernommen werden."
                 }
             }
         }
@@ -745,6 +757,17 @@ private fun EditorScreen(
             )
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    imageError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { imageError = null },
+            title = { Text("Bild konnte nicht übernommen werden") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { imageError = null }) { Text("OK") }
+            },
+        )
     }
 
     if (showExportDialog) {

@@ -21,37 +21,59 @@ object Images {
     private const val JPEG_QUALITY = 85
 
     /**
-     * Imports the image behind [uri] for [cardId].
-     * Returns the stored file name (relative to filesDir/images) or null.
+     * Imports the image behind [uri] for [cardId] and returns the stored
+     * file name (relative to filesDir/images). Throws with a readable
+     * message when the image cannot be read or decoded.
      * Call from a background dispatcher.
+     *
+     * The content stream is read exactly once into a temp file: some
+     * gallery/photo-picker providers (seen on Honor devices) do not
+     * hand out the same stream multiple times.
      */
-    fun importImage(context: Context, uri: Uri, cardId: String): String? {
-        val resolver = context.contentResolver
+    fun importImage(context: Context, uri: Uri, cardId: String): String {
+        val temp = File(context.cacheDir, "import-$cardId.tmp")
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Das Bild konnte nicht geöffnet werden.")
+            input.use { stream ->
+                temp.outputStream().use { output -> stream.copyTo(output) }
+            }
+            if (temp.length() == 0L) {
+                throw IllegalStateException("Das ausgewählte Bild ist leer.")
+            }
 
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return null
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(temp.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IllegalStateException(
+                    "Das Bildformat wird nicht unterstützt " +
+                        "(${bounds.outMimeType ?: "unbekannt"}).",
+                )
+            }
 
-        var sampleSize = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MAX_DIMENSION_PX) {
-            sampleSize *= 2
+            var sampleSize = 1
+            while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MAX_DIMENSION_PX) {
+                sampleSize *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            var bitmap = BitmapFactory.decodeFile(temp.absolutePath, options)
+                ?: throw IllegalStateException("Das Bild konnte nicht dekodiert werden.")
+
+            bitmap = rotatePerExif(temp, bitmap)
+            bitmap = scaleDown(bitmap)
+
+            val fileName = "$cardId.jpg"
+            val target = Storage.imageFile(context, fileName)
+            val written = target.outputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+            }
+            if (!written || target.length() == 0L) {
+                throw IllegalStateException("Das Bild konnte nicht gespeichert werden.")
+            }
+            return fileName
+        } finally {
+            temp.delete()
         }
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        var bitmap = resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, options)
-        } ?: return null
-
-        bitmap = rotatePerExif(context, uri, bitmap)
-        bitmap = scaleDown(bitmap)
-
-        val fileName = "$cardId.jpg"
-        val target = Storage.imageFile(context, fileName)
-        target.outputStream().use { output ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
-        }
-        return fileName
     }
 
     fun loadBitmap(context: Context, fileName: String): Bitmap? {
@@ -75,14 +97,12 @@ object Images {
             dataUri(context, fileName)?.let { card.id to it }
         }.toMap()
 
-    private fun rotatePerExif(context: Context, uri: Uri, bitmap: Bitmap): Bitmap {
+    private fun rotatePerExif(file: File, bitmap: Bitmap): Bitmap {
         val orientation = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                ExifInterface(input).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL,
-                )
-            }
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
         }.getOrNull() ?: return bitmap
 
         val degrees = when (orientation) {
