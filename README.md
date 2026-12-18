@@ -1,152 +1,105 @@
-# Surprisly 🎁
+# 🎁 Surprisly
 
-Persönliche, aufeinander aufbauende Überraschungen als Story-Karten
-(Text + Bilder) erstellen, per „Remix“ duplizieren und verschenken –
-als privater Browser-Link **oder als eigenständige HTML-Datei ganz
-ohne Server**.
+**Persönliche Überraschungen als Story-Karten – erstellen, als eine einzige
+HTML-Datei verschenken, fertig.** Kein Konto, keine Werbung, keine Cloud:
+Alles bleibt lokal auf deinem Handy, und die beschenkte Person braucht
+keine App und keine Anmeldung – sie öffnet einfach die Datei im Browser
+und tippt sich durch deine Karten.
 
-- **Creator:** native Android-App (Kotlin + Jetpack Compose) unter
-  [`android/`](android/README.md), leichtes Konto per E-Mail-Code,
-  MVP komplett kostenlos.
-- **Viewer:** Zero-Friction – Link öffnen oder HTML-Datei öffnen,
-  durchtippen, kein Konto, kein App-Download. Der Web-Viewer
-  (`/s/[token]`, Next.js) bleibt für Empfänger:innen bestehen.
-- **HTML-Export:** Eine einzige, selbstständige `.html`-Datei mit
-  eingebettetem CSS/JS (später auch Bildern als Base64), offline
-  lauffähig, teilbar per WhatsApp/Mail/Datei. Kein Hosting nötig.
-  Aber: Eine Datei kann Code-Schutz/Ablaufdatum nicht erzwingen –
-  dafür ist der private Link da.
-- **Privat per Design (Link):** unlistbarer Token-Link
-  (`/s/x8K2mPq9…`), `noindex`, optionaler 4-stelliger Code,
-  optionales Ablaufdatum.
+[![Neueste Version](https://img.shields.io/github/v/release/shaeusler15/surprisly?style=for-the-badge&label=Version)](https://github.com/shaeusler15/surprisly/releases/latest)
+![Android 8 oder neuer](https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+[![MIT-Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue?style=for-the-badge)](LICENSE)
 
-## Status
+<p align="center">
+  <img src="docs/screenshot.svg" alt="Eine Surprisly-Story-Karte mit Foto und Text" width="300">
+</p>
 
-| Sprint | Inhalt | Status |
-| --- | --- | --- |
-| 1 | Projekt-Setup + Supabase-Schema (SQL inkl. RLS) + Web-Viewer `/s/:token` mit Dummy-Daten | ✅ |
-| 2 | Android-Creator: Dashboard, Editor (Karten, Themes, Live-Vorschau), Remix lokal, **HTML-Export** | ✅ |
-| 2b | **Local-First ohne Konto:** lokale Speicherung, Bild-Auswahl mit Komprimierung (max. 1600 px, Base64 im HTML-Export), **Full-Backup (ZIP) + Restore** (Zusammenführen/Ersetzen) | ✅ dieser Stand |
-| 3 | Optional später: Teilen-Link mit Code-Schutz (Rate-Limit!), Ablaufdatum, Sync/Remix über Supabase, Web-Viewer an RPC verdrahten | offen |
+## 📲 App installieren
 
-Die Demo-Überraschung läuft ohne Supabase unter **`/s/demo`**
-(Theme-Vorschau: `/s/demo?theme=minimal` bzw. `?theme=playful`).
-Jeder andere Token liefert aktuell die „gibt es nicht“-Seite, bis
-Sprint 3 die echte RPC-Anbindung bringt.
+<p align="center">
+  <a href="https://github.com/shaeusler15/surprisly/releases/latest/download/surprisly.apk">
+    <img src="https://img.shields.io/badge/APK_herunterladen-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="APK herunterladen">
+  </a>
+</p>
 
-## Ordnerstruktur
+**Auf dem Handy:** Einfach auf den grünen Button tippen.
 
-```text
-surprisly/
-├── android/                      # Creator-App (Kotlin/Compose), siehe android/README.md
-│   └── app/src/main/java/com/github/shaeusler15/surprisly/
-│       ├── MainActivity.kt       # Dashboard, Editor, Story-Vorschau
-│       ├── Model.kt              # Karten/Themes/Remix, spiegelt DB + Web-Typen
-│       └── HtmlExporter.kt       # eigenständige HTML-Datei ohne Server
-├── public/
-│   ├── icon.svg                  # PWA-Icon
-│   └── demo/                     # Dummy-Bilder (SVG, keine externen Requests)
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx            # Root-Layout, Viewport, PWA-Metadaten
-│   │   ├── manifest.ts           # PWA-Manifest
-│   │   ├── globals.css           # Tailwind CSS v4
-│   │   ├── page.tsx              # Landingpage (Sprint 1: Demo + Themes)
-│   │   ├── s/[token]/
-│   │   │   ├── page.tsx          # Viewer-Route, noindex-Metadaten
-│   │   │   └── not-found.tsx     # unbekannt / abgelaufen / zurückgezogen
-│   │   └── (kein Web-Editor mehr – Creator ist die Android-App)
-│   ├── components/
-│   │   └── viewer/
-│   │       └── story-viewer.tsx  # Story-Viewer: Progress, Tap/Swipe, Konfetti
-│   └── lib/
-│       ├── types.ts              # Card / Surprise / Theme
-│       ├── themes.ts             # 3 MVP-Themes (spiegelt den DB-Seed)
-│       ├── demo-surprise.ts      # Dummy-Überraschung, 5 Karten, alle Typen
-│       └── supabase/
-│           ├── client.ts         # Browser-Client (anon key + RLS)
-│           └── server.ts         # Server-Client (Auth-Cookies)
-└── supabase/
-    └── migrations/
-        └── 20261218000000_initial_schema.sql
-```
+**Am Computer:** QR-Code mit der Handy-Kamera scannen, dann startet der
+Download direkt auf dem Handy.
 
-## Lokal starten
+<p align="center">
+  <img src="docs/download-qr.svg" alt="QR-Code zum direkten APK-Download" width="180">
+</p>
 
-```bash
-npm install
-npm run dev        # http://localhost:3000  →  /s/demo öffnen
-npm run build      # Produktions-Build prüfen
-npm run lint
-npm run typecheck
-```
+Danach sind es nur drei Schritte:
 
-Für Sprint 2+ zusätzlich `.env.example` nach `.env.local` kopieren und
-die Supabase-Werte eintragen.
+1. **Herunterladen** – Die Datei heißt `surprisly.apk`.
+2. **Öffnen** – Auf die heruntergeladene Datei tippen.
+3. **Installieren** – Android fragt eventuell, ob dein Browser Apps
+   installieren darf. Das einmal erlauben und dann auf **Installieren** tippen.
 
-## Supabase einrichten
+> **Warum fragt Android nach einer Erlaubnis?**
+> Die App kommt nicht aus dem Play Store, sondern direkt von dieser Seite.
+> Android möchte deshalb einmal deine Bestätigung. Das ist normal und
+> bedeutet nicht, dass mit der App etwas nicht stimmt. Der komplette
+> Quellcode ist hier öffentlich einsehbar.
 
-1. Projekt auf [supabase.com](https://supabase.com) anlegen.
-2. `supabase/migrations/20261218000000_initial_schema.sql` im SQL-Editor
-   ausführen (oder `supabase db push` mit der CLI).
-3. Auth → E-Mail-Provider aktivieren (Magic Link), Site-URL auf die
-   Vercel-Domain setzen.
-4. URL + anon key in `.env.local` / Vercel-Env eintragen.
-   Der Service-Role-Key bleibt serverseitig und wird nie mit
-   `NEXT_PUBLIC_` präfixiert.
+Fertig – die App **Surprisly** erscheint danach wie jede andere App auf
+deinem Handy.
 
-## Datenmodell & Sicherheitsentscheidungen
+### Voraussetzungen
 
-Tabellen: `users` (Spiegel von `auth.users`, per Trigger synchron),
-`themes`, `surprises` (inkl. `source_surprise_id` für Remix-Linie,
-`share_token`, `passcode_hash`, `expires_at`), `cards`
-(`cover | text | image | text_image | finale`, `position`).
+- Android **8.0 oder neuer**
+- Etwa **15 MB** freier Speicher
+- Kein Konto und keine Anmeldung
 
-Bewusste Entscheidungen gegenüber der ersten Skizze:
+### Aktualisieren
 
-- **Viewer hat keinen direkten Tabellenzugriff.** Dürfte `anon`
-  veröffentlichte `surprises` lesen, könnte jeder alle `share_token`
-  auflisten. Stattdessen liefert die RPC `get_published_surprise(token,
-  passcode)` genau eine Überraschung, prüft Status/Ablauf/Code
-  serverseitig und gibt den Hash nie heraus. Unbekannt, Entwurf und
-  abgelaufen sind absichtlich nicht unterscheidbar.
-- **`passcode_hash` ist per Spalten-Grants auch für den Owner über die
-  API weder les- noch schreibbar.** Gesetzt wird er nur über
-  `set_surprise_passcode`, die serverseitig bcrypt-hasht.
-- **4-stelliger Code = freundliches Gate, keine echte Auth** (10.000
-  Kombinationen). Der Route Handler in Sprint 3 muss Versuche pro
-  Token/IP rate-limitieren.
-- **Bild-Bucket ist privat** (`surprise-images`, Pfad
-  `<owner_id>/<surprise_id>/<datei>.webp`). Der Viewer bekommt
-  kurzlebige Signed URLs vom Server, damit Bild-URLs kein zweiter,
-  nie ablaufender Share-Link werden. Client komprimiert vor dem Upload
-  auf max. 1600 px, WebP/JPEG (Sprint 2).
-- **Share-Token:** 12 URL-sichere Zeichen (~72 Bit Entropie), per
-  DB-Default generiert.
-- **`unique (surprise_id, position)` ist deferrable**, damit
-  Drag-&-Drop-Sortierung Positionen in einer Transaktion tauschen kann.
-- **`/s/*` sendet `X-Robots-Tag: noindex` und
-  `Referrer-Policy: no-referrer`**, damit der Token nicht über Referer
-  an Dritte leakt (siehe `next.config.ts`).
+Einfach die neueste APK über den Button oben herunterladen und
+installieren. Die alte Version wird automatisch ersetzt, deine
+Überraschungen bleiben erhalten.
 
-## Viewer-Verhalten
+Wer Updates lieber automatisch bekommen möchte, kann die App zusätzlich
+über [Obtainium](https://github.com/ImranR98/Obtainium) einrichten – für
+die normale Installation ist das nicht nötig.
 
-- Fortschrittssegmente oben, Vollbild-Karten (auf Desktop als
-  Handy-Rahmen zentriert), `h-dvh` + Safe-Area-Padding.
-- Tippen links (35 %) = zurück, sonst weiter; Wischen links/rechts;
-  Pfeiltasten/Leertaste auf Desktop.
-- Richtungsabhängige Fade-/Slide-Übergänge mit Framer Motion,
-  `prefers-reduced-motion` wird respektiert.
-- Cover mit „Öffnen“, Finale mit Konfetti und „Nochmal ansehen“.
+> **Hinweis für frühe Tester:** Wer noch eine Debug-Version (0.3.x oder
+> älter) installiert hat, muss diese einmal deinstallieren, bevor sich die
+> Release-Version installieren lässt. **Vorher unbedingt in der App ein
+> Full-Backup machen** (Dashboard → „Full-Backup“) und es danach per
+> „Restore“ wieder einspielen, sonst sind deine Überraschungen weg.
 
-Das gilt für Web-Viewer und exportierte HTML-Datei gleichermaßen
-(die Datei nutzt dieselbe Tap-/Swipe-/Tastatur-Logik in Vanilla JS,
-inkl. eigenem Konfetti ohne externe Bibliothek).
+## ✨ Was kann die App?
 
-## Deployment
+- **Story-Karten erstellen:** Cover, Text, Foto, Text+Foto und Finale –
+  wie eine kleine Geschichte zum Durchtippen, mit Fortschrittsbalken,
+  weichen Übergängen und Konfetti am Ende.
+- **3 Themes:** Warm & Sanft, Minimalistisch und Verspielt, mit
+  Live-Vorschau im Editor.
+- **Fotos einfügen:** direkt aus der Galerie, automatisch komprimiert.
+- **Drag & Drop:** Karten lange drücken und in die richtige Reihenfolge
+  ziehen.
+- **Remix:** Jede Überraschung lässt sich als Kopie duplizieren und
+  weiterentwickeln.
+- **Als HTML-Datei verschenken:** Eine einzige Datei mit allem drin –
+  per WhatsApp, E-Mail oder USB verschickbar, funktioniert offline und
+  ohne Server. Die beschenkte Person braucht keine App.
+- **Full-Backup & Restore:** Alle Überraschungen inkl. Bilder als
+  ZIP-Datei sichern und wiederherstellen.
+- **Privat per Design:** Kein Konto, kein Tracking, keine Cloud. Deine
+  Daten liegen nur auf deinem Gerät.
 
-- **HTML-Export:** gar keins. Datei erzeugen, verschicken, fertig.
-- **Web-Viewer (optional, für Link-Sharing):** Vercel, Repo
-  importieren, Env-Variablen aus `.env.example` setzen.
-- **Android-App:** Debug-APK über GitHub Actions, siehe
-  [`android/README.md`](android/README.md).
+## 🛠️ Für Entwickler
+
+Die Android-App (Kotlin + Jetpack Compose) liegt unter
+[`android/`](android/README.md). Daneben gibt es einen Web-Viewer
+(Next.js) und ein Supabase-Schema für einen späteren optionalen
+Teilen-Link mit Code-Schutz. Details zu Architektur, Datenmodell und
+Sicherheitsentscheidungen stehen in
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), der Release-Ablauf in
+[`docs/RELEASING.md`](docs/RELEASING.md).
+
+## Lizenz
+
+[MIT](LICENSE) – du darfst die App und den Code frei nutzen, verändern
+und weitergeben.
