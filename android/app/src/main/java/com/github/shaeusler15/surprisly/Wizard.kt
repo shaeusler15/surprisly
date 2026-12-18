@@ -587,11 +587,15 @@ fun WizardScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     val preview = generateSurprise(answers)
+                    val photoNote = if (answers.withPhotos) {
+                        "mit Foto-Platzhaltern"
+                    } else {
+                        "nur Text"
+                    }
                     Text(
                         "Das entsteht: „${preview.title}“ mit ${preview.cards.size} Karten " +
-                            "(${answers.occasion.label}, ${answers.tone.label.lowercase()}" +
-                            if (answers.withPhotos) ", mit Foto-Platzhaltern" else ", nur Text") + "). " +
-                            "Alle Texte kannst du danach im Editor anpassen.",
+                            "(${answers.occasion.label}, ${answers.tone.label.lowercase()}, " +
+                            "$photoNote). Alle Texte kannst du danach im Editor anpassen.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
