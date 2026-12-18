@@ -1,6 +1,7 @@
 package com.github.shaeusler15.surprisly
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedContent
@@ -238,6 +239,18 @@ private fun DashboardScreen(
     val scope = rememberCoroutineScope()
     var pendingImport by remember { mutableStateOf<List<Surprise>?>(null) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var updateVersion by remember { mutableStateOf<String?>(null) }
+
+    // One anonymous check against GitHub Releases; failures stay silent.
+    LaunchedEffect(Unit) {
+        val latest = withContext(Dispatchers.IO) { UpdateCheck.fetchLatestVersion() }
+        if (latest != null &&
+            isNewerVersion(latest, UpdateCheck.currentVersion(context)) &&
+            !UpdateCheck.isDismissed(context, latest)
+        ) {
+            updateVersion = latest
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
@@ -303,6 +316,49 @@ private fun DashboardScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            updateVersion?.let { version ->
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
+                    ) {
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                "✨ Update verfügbar: Version $version",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Eine neue Surprisly-Version ist da. Herunterladen und einfach drüber installieren – deine Überraschungen bleiben erhalten.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse(UpdateCheck.RELEASES_PAGE_URL),
+                                            ),
+                                        )
+                                    },
+                                ) { Text("Update ansehen") }
+                                TextButton(
+                                    onClick = {
+                                        UpdateCheck.dismiss(context, version)
+                                        updateVersion = null
+                                    },
+                                ) { Text("Später") }
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     "Meine Überraschungen",
@@ -391,6 +447,19 @@ private fun DashboardScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                Text(
+                    "Surprisly ${UpdateCheck.currentVersion(context)} · " +
+                        "lokal & ohne Konto · MIT-Lizenz",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
