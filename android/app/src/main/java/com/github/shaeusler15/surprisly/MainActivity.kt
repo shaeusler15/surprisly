@@ -6,8 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,11 +52,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,12 +66,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,15 +105,26 @@ private sealed interface Screen {
 }
 
 /**
- * Sprint 2 (revised): native Creator app. State is in-memory dummy data
- * for now; Supabase auth + sync + image upload follow in Sprint 2b,
- * sharing/passcode/remix-sync in Sprint 3. The recipient-facing viewer
- * stays the web page under /s/[token].
+ * Local-first Creator app: no account, no server. Data lives in
+ * internal storage (Storage), sharing happens through the exported
+ * HTML file; the web viewer under /s/[token] stays the optional
+ * link-based alternative for later.
  */
 @Composable
 private fun SurprislyApp() {
-    val surprises = remember { mutableStateListOf<Surprise>().apply { addAll(demoSurprises()) } }
+    val context = LocalContext.current
+    val surprises = remember {
+        mutableStateListOf<Surprise>().apply {
+            addAll(Storage.load(context) ?: demoSurprises())
+        }
+    }
     var screen by remember { mutableStateOf<Screen>(Screen.Dashboard) }
+
+    // Persist every change (small JSON, written off the main thread).
+    val snapshot = surprises.toList()
+    LaunchedEffect(snapshot) {
+        withContext(Dispatchers.IO) { Storage.save(context, snapshot) }
+    }
 
     fun update(updated: Surprise) {
         val index = surprises.indexOfFirst { it.id == updated.id }
@@ -124,6 +144,15 @@ private fun SurprislyApp() {
                 surprises.firstOrNull { it.id == id }?.let { surprises.add(0, it.duplicated()) }
             },
             onDelete = { id -> surprises.removeAll { it.id == id } },
+            onRestore = { imported, replaceAll ->
+                val restored = if (replaceAll) {
+                    imported
+                } else {
+                    mergeSurprises(surprises.toList(), imported)
+                }
+                surprises.clear()
+                surprises.addAll(restored)
+            },
         )
 
         is Screen.Editor -> {
@@ -168,8 +197,57 @@ private fun DashboardScreen(
     onNew: () -> Unit,
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onRestore: (imported: List<Surprise>, replaceAll: Boolean) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Surprise?>(null) }
+
+    // Full backup (ZIP: data + images) and restore, via system dialogs.
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingImport by remember { mutableStateOf<List<Surprise>?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = surprises.toList()
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            Storage.writeBackup(context, snapshot, output)
+                        } ?: error("Datei konnte nicht geöffnet werden.")
+                    }
+                }
+                backupMessage = if (result.isSuccess) {
+                    "Backup gespeichert (${snapshot.size} Überraschungen inkl. Bilder)."
+                } else {
+                    "Backup fehlgeschlagen: ${result.exceptionOrNull()?.message}"
+                }
+            }
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            Storage.readBackup(context, input)
+                        } ?: error("Datei konnte nicht geöffnet werden.")
+                    }
+                }
+                result.onSuccess { pendingImport = it }
+                result.onFailure {
+                    backupMessage = it.message ?: "Restore fehlgeschlagen."
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -200,10 +278,24 @@ private fun DashboardScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Erstellen, remixen und per privatem Link verschenken.",
+                    "Erstellen, remixen und als HTML-Datei verschenken – " +
+                        "lokal auf diesem Gerät, ohne Konto.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { backupLauncher.launch(Storage.backupFileName()) },
+                    ) { Text("💾 Full-Backup") }
+                    OutlinedButton(
+                        onClick = {
+                            restoreLauncher.launch(
+                                arrayOf("application/zip", "application/octet-stream"),
+                            )
+                        },
+                    ) { Text("📥 Restore") }
+                }
                 Spacer(Modifier.height(4.dp))
             }
 
@@ -287,6 +379,49 @@ private fun DashboardScreen(
             },
         )
     }
+
+    pendingImport?.let { imported ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Backup wiederherstellen?") },
+            text = {
+                Text(
+                    "Das Backup enthält ${imported.size} Überraschung(en) inkl. Bilder.\n\n" +
+                        "„Zusammenführen“ behält deine aktuellen ${surprises.size} und fügt " +
+                        "die aus dem Backup hinzu. „Alles ersetzen“ löscht den aktuellen " +
+                        "Stand und übernimmt nur das Backup.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRestore(imported, false)
+                    pendingImport = null
+                    backupMessage = "Backup zusammengeführt."
+                }) { Text("Zusammenführen") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        onRestore(imported, true)
+                        pendingImport = null
+                        backupMessage = "Backup wiederhergestellt (alles ersetzt)."
+                    }) { Text("Alles ersetzen") }
+                    TextButton(onClick = { pendingImport = null }) { Text("Abbrechen") }
+                }
+            },
+        )
+    }
+
+    backupMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { backupMessage = null },
+            title = { Text("Backup") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { backupMessage = null }) { Text("OK") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -337,8 +472,11 @@ private fun EditorScreen(
         }
     }
 
+    fun exportHtml(): String =
+        HtmlExporter.export(surprise, Images.dataUrisFor(context, surprise))
+
     fun shareHtmlFile() {
-        val html = HtmlExporter.export(surprise)
+        val html = exportHtml()
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(exportDir, HtmlExporter.fileName(surprise))
         file.writeText(html, Charsets.UTF_8)
@@ -358,6 +496,27 @@ private fun EditorScreen(
 
     fun updateCard(card: StoryCard) {
         onChange(surprise.copy(cards = surprise.cards.map { if (it.id == card.id) card else it }))
+    }
+
+    // Photo picker: image is copied locally, compressed to max 1600 px.
+    val scope = rememberCoroutineScope()
+    var pendingImageCardId by remember { mutableStateOf<String?>(null) }
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val cardId = pendingImageCardId
+        pendingImageCardId = null
+        if (uri != null && cardId != null) {
+            scope.launch {
+                val fileName = withContext(Dispatchers.IO) {
+                    Images.importImage(context, uri, cardId)
+                }
+                val card = surprise.cards.firstOrNull { it.id == cardId }
+                if (fileName != null && card != null) {
+                    updateCard(card.copy(imageUri = fileName))
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -483,9 +642,34 @@ private fun EditorScreen(
                     if (selectedCard.type == CardType.IMAGE ||
                         selectedCard.type == CardType.TEXT_IMAGE
                     ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                pendingImageCardId = selectedCard.id
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                    ),
+                                )
+                            }) {
+                                Text(
+                                    if (selectedCard.imageUri == null) {
+                                        "🖼️ Bild auswählen"
+                                    } else {
+                                        "🖼️ Bild ändern"
+                                    },
+                                )
+                            }
+                            if (selectedCard.imageUri != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        updateCard(selectedCard.copy(imageUri = null))
+                                    },
+                                ) { Text("Bild entfernen") }
+                            }
+                        }
                         Text(
-                            "🖼️ Bild-Upload (Galerie, Komprimierung auf max. 1600 px) " +
-                                "kommt in Sprint 2b mit der Supabase-Anbindung.",
+                            "Das Bild wird lokal gespeichert, auf max. 1600 px " +
+                                "komprimiert und in die HTML-Datei eingebettet.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -554,8 +738,8 @@ private fun EditorScreen(
             Text(
                 "Die HTML-Datei enthält die komplette Überraschung und läuft offline " +
                     "im Browser – einfach per WhatsApp, Mail oder Datei teilen. " +
-                    "Teilen-Link mit Code-Schutz und Ablaufdatum folgt in Sprint 3; " +
-                    "aktuell speichert die App nur lokal im Speicher (Dummy-Daten).",
+                    "Alles wird lokal auf diesem Gerät gespeichert. " +
+                    "Ein Full-Backup findest du auf dem Dashboard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -587,7 +771,7 @@ private fun EditorScreen(
                 Row {
                     TextButton(onClick = {
                         showExportDialog = false
-                        pendingExportHtml = HtmlExporter.export(surprise)
+                        pendingExportHtml = exportHtml()
                         saveHtmlLauncher.launch(HtmlExporter.fileName(surprise))
                     }) { Text("Speichern") }
                     TextButton(onClick = { showExportDialog = false }) { Text("Abbrechen") }
@@ -737,6 +921,10 @@ private fun StoryCardContent(
             )
         }
     }
+    val context = LocalContext.current
+    val bitmap = remember(card.imageUri) {
+        card.imageUri?.let { Images.loadBitmap(context, it) }
+    }
     val imagePlaceholder: @Composable (Modifier) -> Unit = { imageModifier ->
         Box(
             modifier = imageModifier
@@ -748,13 +936,22 @@ private fun StoryCardContent(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("🌅", fontSize = 64.sp)
-                Text(
-                    "Bild folgt",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 13.sp,
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("🌅", fontSize = 64.sp)
+                    Text(
+                        "Bild auswählen",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
     }

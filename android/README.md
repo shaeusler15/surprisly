@@ -5,7 +5,7 @@ bleibt Web: entweder privater Link (`/s/[token]`, Next.js im
 Repo-Root) oder eine exportierte, eigenständige HTML-Datei ganz ohne
 Server.
 
-## Was die App aktuell kann (Sprint 2)
+## Was die App aktuell kann (Sprint 2 + 2b, Local-First)
 
 - **Dashboard:** eigene Überraschungen, Status (Entwurf/Aktiv),
   Duplizieren (Remix als echte Kopie mit `sourceSurpriseId`),
@@ -22,10 +22,25 @@ Server.
   oder speichert sie über den Dateidialog. Eine Datei kann keinen
   Code-Schutz/Ablaufdatum erzwingen – die App warnt davor.
 
-Noch Dummy-Daten im Speicher. Als Nächstes (Sprint 2b):
-Supabase-Login per E-Mail-Code, CRUD-Sync gegen das Schema im
-Repo-Root, Bild-Upload mit Client-Komprimierung auf max. 1600 px
-(Bilder werden dann im HTML-Export als Base64 eingebettet).
+- **Lokal ohne Konto:** Alle Daten liegen im internen App-Speicher
+  (`surprisly-data.json` + `images/`), Änderungen werden automatisch
+  gespeichert. Kein Login, kein Server.
+- **Bilder:** Foto aus der Galerie wählen (Photo Picker, keine
+  Berechtigung nötig), EXIF-Drehung wird korrigiert, Komprimierung
+  auf max. 1600 px JPEG. Im HTML-Export werden Bilder als Base64
+  eingebettet.
+- **Full-Backup & Restore:** Dashboard → „Full-Backup“ speichert eine
+  ZIP-Datei (`backup.json`, Format-Version 1, plus alle Bilder) über
+  den System-Dateidialog. „Restore“ liest sie wieder ein – wahlweise
+  **Zusammenführen** (bestehende Daten bleiben, ID-Konflikte bekommen
+  neue IDs) oder **Alles ersetzen**. Fremde/beschädigte Dateien und
+  Backups aus neueren App-Versionen werden mit verständlicher
+  Meldung abgelehnt.
+
+Offene Themen danach: Drag-&-Drop-Sortierung statt Buttons,
+Konfetti/Animationen in der App-Vorschau, mehr Themes, Release-Setup
+(signierte APK/GitHub Release wie beim Soundboard) und optional
+später der geschützte Teilen-Link über Supabase (Sprint 3).
 
 ## Build
 

@@ -106,6 +106,32 @@ fun Surprise.duplicated(): Surprise = copy(
     cards = cards.map { it.copy(id = UUID.randomUUID().toString()) },
 )
 
+/**
+ * Restore-merge: imported surprises are added on top of the existing
+ * ones. Id collisions (restoring the same backup twice) get fresh ids
+ * for the surprise and its cards, so nothing is silently overwritten.
+ */
+fun mergeSurprises(
+    existing: List<Surprise>,
+    imported: List<Surprise>,
+): List<Surprise> {
+    val knownIds = existing.map { it.id }.toMutableSet()
+    val merged = existing.toMutableList()
+    for (surprise in imported) {
+        val toAdd = if (surprise.id in knownIds) {
+            surprise.copy(
+                id = UUID.randomUUID().toString(),
+                cards = surprise.cards.map { it.copy(id = UUID.randomUUID().toString()) },
+            )
+        } else {
+            surprise
+        }
+        knownIds += toAdd.id
+        merged += toAdd
+    }
+    return merged
+}
+
 /** Returns a copy with the card at [from] moved to [to], clamped to bounds. */
 fun List<StoryCard>.moved(from: Int, to: Int): List<StoryCard> {
     if (from !in indices) return this

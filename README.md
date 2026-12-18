@@ -25,9 +25,9 @@ ohne Server**.
 | Sprint | Inhalt | Status |
 | --- | --- | --- |
 | 1 | Projekt-Setup + Supabase-Schema (SQL inkl. RLS) + Web-Viewer `/s/:token` mit Dummy-Daten | ✅ |
-| 2 | Android-Creator: Dashboard, Editor (Karten, Themes, Live-Vorschau), Remix lokal, **HTML-Export** | ✅ dieser Stand (Dummy-Daten, noch kein Sync) |
-| 2b | Supabase-Anbindung der App: E-Mail-Code-Login, CRUD-Sync, Bild-Upload mit Client-Komprimierung (max. 1600 px) | offen |
-| 3 | Teilen-Dialog (Link), Code-Schutz (Rate-Limit!), Ablaufdatum, Remix-Sync, Web-Viewer an RPC verdrahten | offen |
+| 2 | Android-Creator: Dashboard, Editor (Karten, Themes, Live-Vorschau), Remix lokal, **HTML-Export** | ✅ |
+| 2b | **Local-First ohne Konto:** lokale Speicherung, Bild-Auswahl mit Komprimierung (max. 1600 px, Base64 im HTML-Export), **Full-Backup (ZIP) + Restore** (Zusammenführen/Ersetzen) | ✅ dieser Stand |
+| 3 | Optional später: Teilen-Link mit Code-Schutz (Rate-Limit!), Ablaufdatum, Sync/Remix über Supabase, Web-Viewer an RPC verdrahten | offen |
 
 Die Demo-Überraschung läuft ohne Supabase unter **`/s/demo`**
 (Theme-Vorschau: `/s/demo?theme=minimal` bzw. `?theme=playful`).

@@ -43,6 +43,18 @@ class HtmlExporterTest {
     }
 
     @Test
+    fun `images are embedded as data uris`() {
+        val card = StoryCard(CardType.IMAGE, imageUri = "card-1.jpg")
+        val surprise = Surprise(title = "Foto", cards = listOf(card))
+        val dataUri = "data:image/jpeg;base64,/9j/abc123"
+
+        val html = HtmlExporter.export(surprise, mapOf(card.id to dataUri))
+
+        assertTrue(html.contains("""<img src="$dataUri" alt="">"""))
+        assertFalse(html.contains("Bild folgt"))
+    }
+
+    @Test
     fun `file name is a safe slug`() {
         assertEquals("fuer-dich.html", HtmlExporter.fileName(demoSurprises().first()))
         assertEquals(

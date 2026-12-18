@@ -38,6 +38,19 @@ class ModelTest {
     }
 
     @Test
+    fun `restore merge adds imported surprises and remaps id collisions`() {
+        val existing = demoSurprises()
+        val imported = demoSurprises()
+
+        val merged = mergeSurprises(existing, imported)
+
+        assertEquals(existing.size + imported.size, merged.size)
+        assertEquals(merged.size, merged.map { it.id }.distinct().size)
+        // Originals stay untouched at the front.
+        assertEquals(existing.map { it.id }, merged.take(existing.size).map { it.id })
+    }
+
+    @Test
     fun `new surprise starts as draft without lineage`() {
         val surprise = newSurprise()
         assertEquals(SurpriseStatus.DRAFT, surprise.status)

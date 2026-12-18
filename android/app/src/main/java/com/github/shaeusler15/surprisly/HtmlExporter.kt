@@ -15,9 +15,9 @@ import kotlin.math.roundToInt
  * decoration (view-source defeats it). The export therefore contains
  * no passcode logic; the UI warns about this before exporting.
  *
- * Images: once image upload lands (Sprint 2b), the compressed image
- * bytes get embedded as base64 data URIs here, keeping the file
- * self-contained. Until then image cards render a gradient placeholder.
+ * Images are embedded as base64 data URIs (see Images.dataUrisFor),
+ * keeping the file self-contained. Image cards without a photo render
+ * a gradient placeholder.
  */
 object HtmlExporter {
 
@@ -31,7 +31,10 @@ object HtmlExporter {
         return "$slug.html"
     }
 
-    fun export(surprise: Surprise): String {
+    fun export(
+        surprise: Surprise,
+        imageDataUris: Map<String, String> = emptyMap(),
+    ): String {
         val theme = surprise.theme
         val gradient = theme.gradient.joinToString(", ") { it.toCss() }
         val fontFamily = when (theme.slug) {
@@ -44,7 +47,7 @@ object HtmlExporter {
             """<span class="segment"></span>"""
         }
         val cards = surprise.cards.mapIndexed { index, card ->
-            cardHtml(card, index, surprise.cards.size)
+            cardHtml(card, index, surprise.cards.size, imageDataUris[card.id])
         }.joinToString("\n")
 
         return """<!DOCTYPE html>
@@ -108,6 +111,7 @@ object HtmlExporter {
     color: rgba(255,255,255,.9); font-size: 64px;
   }
   .image small { font-size: 13px; }
+  .image img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .text-image { gap: 20px; }
   .tap-zones { position: absolute; inset: 0; z-index: 10; display: flex; }
   .tap-zones div:first-child { width: 35%; }
@@ -195,7 +199,12 @@ $cards
 """
     }
 
-    private fun cardHtml(card: StoryCard, index: Int, total: Int): String {
+    private fun cardHtml(
+        card: StoryCard,
+        index: Int,
+        total: Int,
+        imageDataUri: String?,
+    ): String {
         val headline = if (card.headline.isNotBlank()) {
             "<h1>${escapeHtml(card.headline)}</h1>"
         } else {
@@ -206,7 +215,11 @@ $cards
         } else {
             ""
         }
-        val image = """<div class="image" role="img" aria-label="Bild">🌅<small>Bild folgt</small></div>"""
+        val image = if (imageDataUri != null) {
+            """<div class="image"><img src="$imageDataUri" alt=""></div>"""
+        } else {
+            """<div class="image" role="img" aria-label="Bild">🌅<small>Bild folgt</small></div>"""
+        }
 
         val content = when (card.type) {
             CardType.COVER -> """
