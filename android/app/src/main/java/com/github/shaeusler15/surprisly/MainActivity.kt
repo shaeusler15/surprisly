@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
 
 private sealed interface Screen {
     data object Dashboard : Screen
+    data object Wizard : Screen
     data class Editor(val surpriseId: String) : Screen
     data class Preview(val surpriseId: String) : Screen
 }
@@ -156,6 +157,7 @@ private fun SurprislyApp() {
                 surprises.add(0, surprise)
                 screen = Screen.Editor(surprise.id)
             },
+            onNewWithWizard = { screen = Screen.Wizard },
             onDuplicate = { id ->
                 surprises.firstOrNull { it.id == id }?.let { surprises.add(0, it.duplicated()) }
             },
@@ -170,6 +172,17 @@ private fun SurprislyApp() {
                 surprises.addAll(restored)
             },
         )
+
+        is Screen.Wizard -> {
+            BackHandler { screen = Screen.Dashboard }
+            WizardScreen(
+                onCancel = { screen = Screen.Dashboard },
+                onCreate = { surprise ->
+                    surprises.add(0, surprise)
+                    screen = Screen.Editor(surprise.id)
+                },
+            )
+        }
 
         is Screen.Editor -> {
             val surprise = surprises.firstOrNull { it.id == current.surpriseId }
@@ -211,11 +224,13 @@ private fun DashboardScreen(
     surprises: List<Surprise>,
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
+    onNewWithWizard: () -> Unit,
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
     onRestore: (imported: List<Surprise>, replaceAll: Boolean) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Surprise?>(null) }
+    var showNewDialog by remember { mutableStateOf(false) }
 
     // Full backup (ZIP: data + images) and restore, via system dialogs.
     val context = LocalContext.current
@@ -275,7 +290,7 @@ private fun DashboardScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNew) {
+            FloatingActionButton(onClick = { showNewDialog = true }) {
                 Text("＋", fontSize = 24.sp)
             }
         },
@@ -377,6 +392,34 @@ private fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showNewDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewDialog = false },
+            title = { Text("Neue Überraschung") },
+            text = {
+                Text(
+                    "Der Assistent stellt dir ein paar Fragen und baut daraus " +
+                        "eine fertige Überraschung, die du nur noch anpassen musst.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showNewDialog = false
+                    onNewWithWizard()
+                }) { Text("✨ Mit Assistent") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showNewDialog = false
+                        onNew()
+                    }) { Text("Leer starten") }
+                    TextButton(onClick = { showNewDialog = false }) { Text("Abbrechen") }
+                }
+            },
+        )
     }
 
     pendingDelete?.let { surprise ->
