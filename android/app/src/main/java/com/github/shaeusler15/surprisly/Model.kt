@@ -44,7 +44,7 @@ data class SurpriseTheme(
     val fontFamily: FontFamily,
 )
 
-/** The three MVP themes — same values as src/lib/themes.ts and the DB seed. */
+/** Built-in themes; the first three match src/lib/themes.ts and the DB seed. */
 val SurpriseThemes: List<SurpriseTheme> = listOf(
     SurpriseTheme(
         slug = "warm",
@@ -76,7 +76,85 @@ val SurpriseThemes: List<SurpriseTheme> = listOf(
         onAccentColor = Color.White,
         fontFamily = FontFamily.Cursive,
     ),
+    SurpriseTheme(
+        slug = "nacht",
+        name = "Nacht 🌙",
+        gradient = listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF4C1D95)),
+        textColor = Color(0xFFF8FAFC),
+        mutedColor = Color(0xFFF8FAFC).copy(alpha = 0.72f),
+        accentColor = Color(0xFFFACC15),
+        onAccentColor = Color(0xFF1E1B4B),
+        fontFamily = FontFamily.Serif,
+    ),
+    SurpriseTheme(
+        slug = "fruehling",
+        name = "Frühling 🌸",
+        gradient = listOf(Color(0xFFFDF2F8), Color(0xFFFCE7F3), Color(0xFFDCFCE7)),
+        textColor = Color(0xFF500724),
+        mutedColor = Color(0xFF500724).copy(alpha = 0.68f),
+        accentColor = Color(0xFFDB2777),
+        onAccentColor = Color.White,
+        fontFamily = FontFamily.Cursive,
+    ),
+    SurpriseTheme(
+        slug = "ozean",
+        name = "Ozean 🌊",
+        gradient = listOf(Color(0xFFECFEFF), Color(0xFFCFFAFE), Color(0xFFBFDBFE)),
+        textColor = Color(0xFF082F49),
+        mutedColor = Color(0xFF082F49).copy(alpha = 0.68f),
+        accentColor = Color(0xFF0284C7),
+        onAccentColor = Color.White,
+        fontFamily = FontFamily.SansSerif,
+    ),
+    SurpriseTheme(
+        slug = "sonnenuntergang",
+        name = "Sonnenuntergang 🌇",
+        gradient = listOf(Color(0xFFFFF7ED), Color(0xFFFED7AA), Color(0xFFF9A8D4), Color(0xFFC4B5FD)),
+        textColor = Color(0xFF4A044E),
+        mutedColor = Color(0xFF4A044E).copy(alpha = 0.70f),
+        accentColor = Color(0xFFEA580C),
+        onAccentColor = Color.White,
+        fontFamily = FontFamily.Serif,
+    ),
+    SurpriseTheme(
+        slug = "elegant",
+        name = "Elegant ✨",
+        gradient = listOf(Color(0xFF18181B), Color(0xFF27272A), Color(0xFF3F3F46)),
+        textColor = Color(0xFFFAFAF9),
+        mutedColor = Color(0xFFFAFAF9).copy(alpha = 0.70f),
+        accentColor = Color(0xFFD4AF37),
+        onAccentColor = Color(0xFF18181B),
+        fontFamily = FontFamily.Serif,
+    ),
 )
+
+/** Preset accent colors for the editor palette (hex, #RRGGBB). */
+val AccentPalette: List<String> = listOf(
+    "#E11D48", "#DB2777", "#9333EA", "#4F46E5",
+    "#0284C7", "#0891B2", "#059669", "#16A34A",
+    "#CA8A04", "#EA580C", "#DC2626", "#171717",
+)
+
+/** Parses "#RRGGBB" (with or without #); null for anything invalid. */
+fun parseHexColor(hex: String?): Color? {
+    val cleaned = hex?.trim()?.removePrefix("#") ?: return null
+    if (cleaned.length != 6) return null
+    val value = cleaned.toLongOrNull(16) ?: return null
+    return Color(0xFF000000 or value)
+}
+
+fun Color.toHex(): String {
+    val r = (red * 255).toInt().coerceIn(0, 255)
+    val g = (green * 255).toInt().coerceIn(0, 255)
+    val b = (blue * 255).toInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(r, g, b)
+}
+
+/** Black or white, whichever stays readable on this color. */
+fun Color.readableOnColor(): Color {
+    val luminance = 0.299f * red + 0.587f * green + 0.114f * blue
+    return if (luminance > 0.6f) Color(0xFF171717) else Color.White
+}
 
 fun themeBySlug(slug: String): SurpriseTheme =
     SurpriseThemes.firstOrNull { it.slug == slug } ?: SurpriseThemes.first()
@@ -85,12 +163,20 @@ data class Surprise(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val themeSlug: String = "warm",
+    /** Optional own accent color (#RRGGBB) overriding the theme accent. */
+    val customAccentColor: String? = null,
     val status: SurpriseStatus = SurpriseStatus.DRAFT,
     /** Remix lineage: id of the surprise this one was duplicated from. */
     val sourceSurpriseId: String? = null,
     val cards: List<StoryCard> = emptyList(),
 ) {
-    val theme: SurpriseTheme get() = themeBySlug(themeSlug)
+    /** Theme with the custom accent applied, so preview/export just use it. */
+    val theme: SurpriseTheme
+        get() {
+            val base = themeBySlug(themeSlug)
+            val accent = parseHexColor(customAccentColor) ?: return base
+            return base.copy(accentColor = accent, onAccentColor = accent.readableOnColor())
+        }
 }
 
 /**

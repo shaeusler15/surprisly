@@ -93,8 +93,11 @@ data class WizardAnswers(
 fun suggestedThemeSlug(answers: WizardAnswers): String = when {
     answers.tone == WizardTone.FUNNY -> "playful"
     answers.tone == WizardTone.SHORT -> "minimal"
+    answers.tone == WizardTone.POETIC -> "nacht"
     answers.occasion == WizardOccasion.BIRTHDAY -> "playful"
-    answers.occasion == WizardOccasion.CHRISTMAS -> "warm"
+    answers.occasion == WizardOccasion.ANNIVERSARY -> "sonnenuntergang"
+    answers.occasion == WizardOccasion.CHEER_UP -> "fruehling"
+    answers.occasion == WizardOccasion.CHRISTMAS -> "elegant"
     else -> "warm"
 }
 

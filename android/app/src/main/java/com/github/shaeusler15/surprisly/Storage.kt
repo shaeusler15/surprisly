@@ -142,6 +142,7 @@ object Storage {
                     .put("id", surprise.id)
                     .put("title", surprise.title)
                     .put("themeSlug", surprise.themeSlug)
+                    .put("customAccentColor", surprise.customAccentColor ?: JSONObject.NULL)
                     .put("status", surprise.status.name)
                     .put("sourceSurpriseId", surprise.sourceSurpriseId ?: JSONObject.NULL)
                     .put("cards", cardsJson),
@@ -178,6 +179,7 @@ object Storage {
                 id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                 title = item.optString("title").ifBlank { "Überraschung" },
                 themeSlug = item.optString("themeSlug").ifBlank { "warm" },
+                customAccentColor = item.optNullableString("customAccentColor"),
                 status = runCatching {
                     SurpriseStatus.valueOf(item.optString("status"))
                 }.getOrDefault(SurpriseStatus.DRAFT),

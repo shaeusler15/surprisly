@@ -38,8 +38,10 @@ object HtmlExporter {
         val theme = surprise.theme
         val gradient = theme.gradient.joinToString(", ") { it.toCss() }
         val fontFamily = when (theme.slug) {
-            "warm" -> "Georgia, 'Times New Roman', serif"
-            "playful" -> "'Comic Sans MS', 'Chalkboard SE', ui-rounded, system-ui, sans-serif"
+            "warm", "nacht", "sonnenuntergang", "elegant" ->
+                "Georgia, 'Times New Roman', serif"
+            "playful", "fruehling" ->
+                "'Comic Sans MS', 'Chalkboard SE', ui-rounded, system-ui, sans-serif"
             else -> "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
         }
 

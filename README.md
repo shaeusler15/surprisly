@@ -78,8 +78,10 @@ die normale Installation ist das nicht nötig.
 - **Story-Karten erstellen:** Cover, Text, Foto, Text+Foto und Finale –
   wie eine kleine Geschichte zum Durchtippen, mit Fortschrittsbalken,
   weichen Übergängen und Konfetti am Ende.
-- **3 Themes:** Warm & Sanft, Minimalistisch und Verspielt, mit
-  Live-Vorschau im Editor.
+- **8 Themes:** Warm & Sanft, Minimalistisch, Verspielt, Nacht 🌙,
+  Frühling 🌸, Ozean 🌊, Sonnenuntergang 🌇 und Elegant ✨ – plus
+  eigene Akzentfarbe pro Überraschung (Palette oder RGB-Regler),
+  mit Live-Vorschau im Editor.
 - **Fotos einfügen:** direkt aus der Galerie, automatisch komprimiert.
 - **Drag & Drop:** Karten lange drücken und in die richtige Reihenfolge
   ziehen.

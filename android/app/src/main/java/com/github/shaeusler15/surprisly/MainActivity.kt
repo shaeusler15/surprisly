@@ -53,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -524,6 +525,7 @@ private fun EditorScreen(
     // HTML export: one self-contained file, shareable without any server.
     val context = LocalContext.current
     var showExportDialog by remember { mutableStateOf(false) }
+    var showColorDialog by remember { mutableStateOf(false) }
     var pendingExportHtml by remember { mutableStateOf<String?>(null) }
     val saveHtmlLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/html"),
@@ -636,6 +638,49 @@ private fun EditorScreen(
                             onClick = { onChange(surprise.copy(themeSlug = theme.slug)) },
                             label = { Text(theme.name) },
                         )
+                    }
+                }
+                Text("Eigene Akzentfarbe", fontWeight = FontWeight.SemiBold)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item {
+                        FilterChip(
+                            selected = surprise.customAccentColor == null,
+                            onClick = { onChange(surprise.copy(customAccentColor = null)) },
+                            label = { Text("Standard") },
+                        )
+                    }
+                    items(AccentPalette, key = { it }) { hex ->
+                        val color = parseHexColor(hex) ?: Color.Gray
+                        val selected = surprise.customAccentColor.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(color)
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(3.dp, Color(0xFF171717), RoundedCornerShape(50))
+                                    } else {
+                                        Modifier.border(1.dp, Color(0xFFD4D4D8), RoundedCornerShape(50))
+                                    },
+                                )
+                                .clickable {
+                                    onChange(surprise.copy(customAccentColor = hex))
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Text("✓", color = color.readableOnColor(), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    item {
+                        OutlinedButton(onClick = { showColorDialog = true }) {
+                            Text("🎨 Eigene Farbe")
+                        }
                     }
                 }
             }
@@ -885,6 +930,51 @@ private fun EditorScreen(
             )
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showColorDialog) {
+        val start = parseHexColor(surprise.customAccentColor) ?: surprise.theme.accentColor
+        var red by remember { mutableFloatStateOf(start.red) }
+        var green by remember { mutableFloatStateOf(start.green) }
+        var blue by remember { mutableFloatStateOf(start.blue) }
+        val picked = Color(red, green, blue)
+        AlertDialog(
+            onDismissRequest = { showColorDialog = false },
+            title = { Text("Eigene Akzentfarbe") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(picked),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            picked.toHex(),
+                            color = picked.readableOnColor(),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text("Rot", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = red, onValueChange = { red = it }, valueRange = 0f..1f)
+                    Text("Grün", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = green, onValueChange = { green = it }, valueRange = 0f..1f)
+                    Text("Blau", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = blue, onValueChange = { blue = it }, valueRange = 0f..1f)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChange(surprise.copy(customAccentColor = picked.toHex()))
+                    showColorDialog = false
+                }) { Text("Übernehmen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showColorDialog = false }) { Text("Abbrechen") }
+            },
+        )
     }
 
     imageError?.let { message ->
