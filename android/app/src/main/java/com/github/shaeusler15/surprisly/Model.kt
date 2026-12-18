@@ -25,8 +25,8 @@ enum class SurpriseStatus(val label: String) {
 }
 
 data class StoryCard(
-    val id: String = UUID.randomUUID().toString(),
     val type: CardType,
+    val id: String = UUID.randomUUID().toString(),
     val headline: String = "",
     val bodyText: String = "",
     /** Local URI or remote URL; null until image upload lands (Sprint 2b). */
