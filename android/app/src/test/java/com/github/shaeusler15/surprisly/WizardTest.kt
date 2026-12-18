@@ -77,6 +77,39 @@ class WizardTest {
     }
 
     @Test
+    fun `no duplicate headlines or bodies in any combination`() {
+        for (occasion in WizardOccasion.entries) {
+            for (tone in WizardTone.entries) {
+                for (length in WizardLength.entries) {
+                    for (variant in 0..6) {
+                        for (photos in listOf(true, false)) {
+                            val surprise = generateSurprise(
+                                WizardAnswers(
+                                    occasion = occasion,
+                                    tone = tone,
+                                    length = length,
+                                    variant = variant,
+                                    withPhotos = photos,
+                                    memory = "An den Abend am See …",
+                                ),
+                            )
+                            val headlines = surprise.cards.map { it.headline.lowercase() }
+                            assertEquals(
+                                "duplicate headline for $occasion/$tone/$length/$variant/$photos: $headlines",
+                                headlines.size,
+                                headlines.toSet().size,
+                            )
+                            val bodies = surprise.cards.map { it.bodyText.lowercase() }
+                                .filter { it.isNotBlank() }
+                            assertEquals(bodies.size, bodies.toSet().size)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `theme suggestion follows tone and occasion`() {
         assertEquals("playful", suggestedThemeSlug(WizardAnswers(tone = WizardTone.FUNNY)))
         assertEquals("minimal", suggestedThemeSlug(WizardAnswers(tone = WizardTone.SHORT)))

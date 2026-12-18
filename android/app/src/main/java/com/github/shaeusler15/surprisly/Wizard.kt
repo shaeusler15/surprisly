@@ -635,20 +635,45 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
     val offset = if (pool.isEmpty()) 0 else ((answers.variant % pool.size) + pool.size) % pool.size
     val rotated = pool.drop(offset) + pool.take(offset)
 
+    // Distinct placeholder texts, so repeated photo cards never read
+    // like copy-paste.
+    val photoPlaceholders = listOf(
+        CardText(
+            "Ein Lieblingsmoment 📸",
+            "Hier passt ein Foto von euch hin – im Editor einfach auf „Bild auswählen“ tippen.",
+        ),
+        CardText(
+            "Und noch einer 🌅",
+            "Noch ein Bild, das eine Geschichte erzählt. Im Editor auswählen und einfügen.",
+        ),
+        CardText(
+            "Der darf nicht fehlen ✨",
+            "Ein drittes Foto für die Sammlung – such dir dein liebstes aus.",
+        ),
+    )
+
     val cards = mutableListOf<StoryCard>()
     cards += StoryCard(CardType.COVER, headline = cover.headline, bodyText = cover.body)
-    var textIndex = 0
+    val usedHeadlines = mutableSetOf(cover.headline.lowercase(), finale.headline.lowercase())
+    val usedBodies = mutableSetOf(cover.body.lowercase(), finale.body.lowercase())
+    var photoIndex = 0
     var memoryPlaced = false
     for (slot in 0 until middleCount) {
         when {
-            slot in photoSlots -> cards += StoryCard(
-                CardType.TEXT_IMAGE,
-                headline = "Ein Lieblingsmoment 📸",
-                bodyText = "Hier passt ein Foto von euch hin – im Editor einfach auf „Bild auswählen“ tippen.",
-            )
+            slot in photoSlots -> {
+                val placeholder = photoPlaceholders[photoIndex % photoPlaceholders.size]
+                photoIndex++
+                usedHeadlines += placeholder.headline.lowercase()
+                cards += StoryCard(
+                    CardType.TEXT_IMAGE,
+                    headline = placeholder.headline,
+                    bodyText = placeholder.body,
+                )
+            }
 
             answers.memory.isNotBlank() && !memoryPlaced -> {
                 memoryPlaced = true
+                usedHeadlines += "erinnerst du dich? 💭"
                 cards += StoryCard(
                     CardType.TEXT,
                     headline = "Erinnerst du dich? 💭",
@@ -657,8 +682,16 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
             }
 
             else -> {
-                val text = rotated[textIndex % rotated.size]
-                textIndex++
+                // Never repeat a headline or body within one surprise;
+                // similar "Erinnerst du dich?" cards also clash with the
+                // personal memory card.
+                val text = rotated.firstOrNull {
+                    it.headline.lowercase() !in usedHeadlines &&
+                        it.body.lowercase() !in usedBodies &&
+                        !(memoryPlaced && it.headline.startsWith("Erinnerst du dich"))
+                } ?: rotated.first()
+                usedHeadlines += text.headline.lowercase()
+                usedBodies += text.body.lowercase()
                 cards += StoryCard(CardType.TEXT, headline = text.headline, bodyText = text.body)
             }
         }
