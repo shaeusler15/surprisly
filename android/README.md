@@ -1,0 +1,97 @@
+# Surprisly – Android Creator App 🎁
+
+Native Creator-App (Kotlin + Jetpack Compose). Der Empfänger-Viewer
+bleibt Web: entweder privater Link (`/s/[token]`, Next.js im
+Repo-Root) oder eine exportierte, eigenständige HTML-Datei ganz ohne
+Server.
+
+## Was die App aktuell kann (Sprint 2)
+
+- **Dashboard:** eigene Überraschungen, Status (Entwurf/Aktiv),
+  Duplizieren (Remix als echte Kopie mit `sourceSurpriseId`),
+  Löschen, „+ Neue Überraschung“.
+- **Editor:** Titel, Theme-Auswahl (Warm & Sanft / Minimalistisch /
+  Verspielt) mit Live-Handy-Vorschau, Karten-Leiste, Karten aller
+  5 Typen hinzufügen, Überschrift/Text bearbeiten, Reihenfolge
+  ändern, Karten löschen.
+- **Story-Vorschau:** Vollbild, Fortschrittssegmente, Tippen
+  links/rechts zum Blättern – gleiches Verhalten wie der Web-Viewer.
+- **HTML-Export:** „Als HTML-Datei exportieren“ erzeugt eine einzige
+  selbstständige `.html`-Datei (inline CSS/JS, keine externen
+  Requests, offline lauffähig) und teilt sie per Android-Sharesheet
+  oder speichert sie über den Dateidialog. Eine Datei kann keinen
+  Code-Schutz/Ablaufdatum erzwingen – die App warnt davor.
+
+Noch Dummy-Daten im Speicher. Als Nächstes (Sprint 2b):
+Supabase-Login per E-Mail-Code, CRUD-Sync gegen das Schema im
+Repo-Root, Bild-Upload mit Client-Komprimierung auf max. 1600 px
+(Bilder werden dann im HTML-Export als Base64 eingebettet).
+
+## Build
+
+Gleiches Setup wie die Soundboard-App: Gradle 8.9, Android Gradle
+Plugin 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, compileSdk 35,
+minSdk 26, Java 17.
+
+Lokal (mit Android Studio / SDK):
+
+```bash
+cd android
+gradle :app:testDebugUnitTest :app:assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+## GitHub Actions (APK aus der Cloud)
+
+Die Muse-GitHub-App darf keine Workflow-Dateien schreiben, deshalb
+muss diese Datei einmalig von Hand angelegt werden:
+`.github/workflows/android.yml` im Repo-Root mit exakt diesem Inhalt:
+
+```yaml
+name: Android Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Tests und Debug-APK bauen
+        working-directory: android
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: APK als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: surprisly-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+```
+
+Danach baut jeder Push, der `android/` ändert, automatisch Tests +
+Debug-APK als Artefakt `surprisly-debug-apk`.

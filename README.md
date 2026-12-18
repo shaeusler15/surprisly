@@ -1,21 +1,33 @@
 # Surprisly 🎁
 
 Persönliche, aufeinander aufbauende Überraschungen als Story-Karten
-(Text + Bilder) erstellen, per „Remix“ duplizieren und als privaten
-Browser-Link verschenken. Mobile-First Web-App / PWA.
+(Text + Bilder) erstellen, per „Remix“ duplizieren und verschenken –
+als privater Browser-Link **oder als eigenständige HTML-Datei ganz
+ohne Server**.
 
-- **Creator:** leichtes Konto per Magic Link (E-Mail), MVP komplett kostenlos.
-- **Viewer:** Zero-Friction – Link öffnen, durchtippen, kein Konto, kein Download.
-- **Privat per Design:** unlistbarer Token-Link (`/s/x8K2mPq9…`), `noindex`,
-  optionaler 4-stelliger Code, optionales Ablaufdatum.
+- **Creator:** native Android-App (Kotlin + Jetpack Compose) unter
+  [`android/`](android/README.md), leichtes Konto per E-Mail-Code,
+  MVP komplett kostenlos.
+- **Viewer:** Zero-Friction – Link öffnen oder HTML-Datei öffnen,
+  durchtippen, kein Konto, kein App-Download. Der Web-Viewer
+  (`/s/[token]`, Next.js) bleibt für Empfänger:innen bestehen.
+- **HTML-Export:** Eine einzige, selbstständige `.html`-Datei mit
+  eingebettetem CSS/JS (später auch Bildern als Base64), offline
+  lauffähig, teilbar per WhatsApp/Mail/Datei. Kein Hosting nötig.
+  Aber: Eine Datei kann Code-Schutz/Ablaufdatum nicht erzwingen –
+  dafür ist der private Link da.
+- **Privat per Design (Link):** unlistbarer Token-Link
+  (`/s/x8K2mPq9…`), `noindex`, optionaler 4-stelliger Code,
+  optionales Ablaufdatum.
 
-## Status: Sprint 1 (Phase 4, Implementation)
+## Status
 
 | Sprint | Inhalt | Status |
 | --- | --- | --- |
-| 1 | Projekt-Setup + Supabase-Schema (SQL inkl. RLS) + Viewer `/s/:token` mit Dummy-Daten | ✅ dieser Stand |
-| 2 | Editor `/app/edit/:id` mit Drag & Drop, Theme-Wechsel, Bild-Upload (Client-Komprimierung) | offen |
-| 3 | Teilen-Dialog, Code-Schutz (Rate-Limit!), Remix/Duplizieren | offen |
+| 1 | Projekt-Setup + Supabase-Schema (SQL inkl. RLS) + Web-Viewer `/s/:token` mit Dummy-Daten | ✅ |
+| 2 | Android-Creator: Dashboard, Editor (Karten, Themes, Live-Vorschau), Remix lokal, **HTML-Export** | ✅ dieser Stand (Dummy-Daten, noch kein Sync) |
+| 2b | Supabase-Anbindung der App: E-Mail-Code-Login, CRUD-Sync, Bild-Upload mit Client-Komprimierung (max. 1600 px) | offen |
+| 3 | Teilen-Dialog (Link), Code-Schutz (Rate-Limit!), Ablaufdatum, Remix-Sync, Web-Viewer an RPC verdrahten | offen |
 
 Die Demo-Überraschung läuft ohne Supabase unter **`/s/demo`**
 (Theme-Vorschau: `/s/demo?theme=minimal` bzw. `?theme=playful`).
@@ -26,6 +38,11 @@ Sprint 3 die echte RPC-Anbindung bringt.
 
 ```text
 surprisly/
+├── android/                      # Creator-App (Kotlin/Compose), siehe android/README.md
+│   └── app/src/main/java/com/github/shaeusler15/surprisly/
+│       ├── MainActivity.kt       # Dashboard, Editor, Story-Vorschau
+│       ├── Model.kt              # Karten/Themes/Remix, spiegelt DB + Web-Typen
+│       └── HtmlExporter.kt       # eigenständige HTML-Datei ohne Server
 ├── public/
 │   ├── icon.svg                  # PWA-Icon
 │   └── demo/                     # Dummy-Bilder (SVG, keine externen Requests)
@@ -38,9 +55,7 @@ surprisly/
 │   │   ├── s/[token]/
 │   │   │   ├── page.tsx          # Viewer-Route, noindex-Metadaten
 │   │   │   └── not-found.tsx     # unbekannt / abgelaufen / zurückgezogen
-│   │   ├── app/                  # (Sprint 2) Dashboard: eigene Überraschungen
-│   │   │   └── edit/[id]/        # (Sprint 2) Sequenz-Editor
-│   │   └── auth/                 # (Sprint 2) Magic-Link-Callback
+│   │   └── (kein Web-Editor mehr – Creator ist die Android-App)
 │   ├── components/
 │   │   └── viewer/
 │   │       └── story-viewer.tsx  # Story-Viewer: Progress, Tap/Swipe, Konfetti
@@ -124,7 +139,14 @@ Bewusste Entscheidungen gegenüber der ersten Skizze:
   `prefers-reduced-motion` wird respektiert.
 - Cover mit „Öffnen“, Finale mit Konfetti und „Nochmal ansehen“.
 
+Das gilt für Web-Viewer und exportierte HTML-Datei gleichermaßen
+(die Datei nutzt dieselbe Tap-/Swipe-/Tastatur-Logik in Vanilla JS,
+inkl. eigenem Konfetti ohne externe Bibliothek).
+
 ## Deployment
 
-Vercel: Repo importieren, Env-Variablen aus `.env.example` setzen,
-fertig. Kein eigener Server nötig.
+- **HTML-Export:** gar keins. Datei erzeugen, verschicken, fertig.
+- **Web-Viewer (optional, für Link-Sharing):** Vercel, Repo
+  importieren, Env-Variablen aus `.env.example` setzen.
+- **Android-App:** Debug-APK über GitHub Actions, siehe
+  [`android/README.md`](android/README.md).

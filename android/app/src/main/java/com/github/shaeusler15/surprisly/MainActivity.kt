@@ -1,0 +1,836 @@
+package com.github.shaeusler15.surprisly
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFFE11D48),
+                    onPrimary = Color.White,
+                    background = Color(0xFFFFF7ED),
+                    surface = Color.White,
+                ),
+            ) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    SurprislyApp()
+                }
+            }
+        }
+    }
+}
+
+private sealed interface Screen {
+    data object Dashboard : Screen
+    data class Editor(val surpriseId: String) : Screen
+    data class Preview(val surpriseId: String) : Screen
+}
+
+/**
+ * Sprint 2 (revised): native Creator app. State is in-memory dummy data
+ * for now; Supabase auth + sync + image upload follow in Sprint 2b,
+ * sharing/passcode/remix-sync in Sprint 3. The recipient-facing viewer
+ * stays the web page under /s/[token].
+ */
+@Composable
+private fun SurprislyApp() {
+    val surprises = remember { mutableStateListOf<Surprise>().apply { addAll(demoSurprises()) } }
+    var screen by remember { mutableStateOf<Screen>(Screen.Dashboard) }
+
+    fun update(updated: Surprise) {
+        val index = surprises.indexOfFirst { it.id == updated.id }
+        if (index >= 0) surprises[index] = updated
+    }
+
+    when (val current = screen) {
+        is Screen.Dashboard -> DashboardScreen(
+            surprises = surprises,
+            onOpen = { screen = Screen.Editor(it) },
+            onNew = {
+                val surprise = newSurprise()
+                surprises.add(0, surprise)
+                screen = Screen.Editor(surprise.id)
+            },
+            onDuplicate = { id ->
+                surprises.firstOrNull { it.id == id }?.let { surprises.add(0, it.duplicated()) }
+            },
+            onDelete = { id -> surprises.removeAll { it.id == id } },
+        )
+
+        is Screen.Editor -> {
+            val surprise = surprises.firstOrNull { it.id == current.surpriseId }
+            if (surprise == null) {
+                screen = Screen.Dashboard
+            } else {
+                BackHandler { screen = Screen.Dashboard }
+                EditorScreen(
+                    surprise = surprise,
+                    onChange = ::update,
+                    onBack = { screen = Screen.Dashboard },
+                    onPreview = { screen = Screen.Preview(surprise.id) },
+                )
+            }
+        }
+
+        is Screen.Preview -> {
+            val surprise = surprises.firstOrNull { it.id == current.surpriseId }
+            if (surprise == null) {
+                screen = Screen.Dashboard
+            } else {
+                BackHandler { screen = Screen.Editor(surprise.id) }
+                PreviewScreen(
+                    surprise = surprise,
+                    onClose = { screen = Screen.Editor(surprise.id) },
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DashboardScreen(
+    surprises: List<Surprise>,
+    onOpen: (String) -> Unit,
+    onNew: () -> Unit,
+    onDuplicate: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    var pendingDelete by remember { mutableStateOf<Surprise?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("🎁 Surprisly", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onNew) {
+                Text("＋", fontSize = 24.sp)
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(
+                    "Meine Überraschungen",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Erstellen, remixen und per privatem Link verschenken.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+
+            if (surprises.isEmpty()) {
+                item {
+                    Text(
+                        "Noch nichts hier. Tippe auf ＋ und erstelle deine erste Überraschung.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+
+            items(surprises, key = { it.id }) { surprise ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpen(surprise.id) },
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.verticalGradient(surprise.theme.gradient)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("🎁", fontSize = 20.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    surprise.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${surprise.cards.size} Karten · ${surprise.theme.name}" +
+                                        if (surprise.sourceSurpriseId != null) " · Remix" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            StatusChip(surprise.status)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { onDuplicate(surprise.id) }) {
+                                Text("Duplizieren (Remix)")
+                            }
+                            TextButton(onClick = { pendingDelete = surprise }) {
+                                Text("Löschen")
+                            }
+                            TextButton(onClick = { onOpen(surprise.id) }) {
+                                Text("Bearbeiten")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { surprise ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Überraschung löschen?") },
+            text = { Text("„${surprise.title}“ wird gelöscht. Das lässt sich nicht rückgängig machen.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(surprise.id)
+                    pendingDelete = null
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Abbrechen") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun StatusChip(status: SurpriseStatus) {
+    val (background, foreground) = when (status) {
+        SurpriseStatus.PUBLISHED -> Color(0xFFDCFCE7) to Color(0xFF166534)
+        SurpriseStatus.DRAFT -> Color(0xFFF3F4F6) to Color(0xFF4B5563)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(status.label, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Editor
+// ---------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorScreen(
+    surprise: Surprise,
+    onChange: (Surprise) -> Unit,
+    onBack: () -> Unit,
+    onPreview: () -> Unit,
+) {
+    var selectedIndex by remember(surprise.id) { mutableIntStateOf(0) }
+    val safeIndex = selectedIndex.coerceIn(0, (surprise.cards.size - 1).coerceAtLeast(0))
+    val selectedCard = surprise.cards.getOrNull(safeIndex)
+
+    // HTML export: one self-contained file, shareable without any server.
+    val context = LocalContext.current
+    var showExportDialog by remember { mutableStateOf(false) }
+    var pendingExportHtml by remember { mutableStateOf<String?>(null) }
+    val saveHtmlLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/html"),
+    ) { uri ->
+        val html = pendingExportHtml
+        pendingExportHtml = null
+        if (uri != null && html != null) {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                output.write(html.toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
+    fun shareHtmlFile() {
+        val html = HtmlExporter.export(surprise)
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(exportDir, HtmlExporter.fileName(surprise))
+        file.writeText(html, Charsets.UTF_8)
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/html"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Eine Überraschung für dich 🎁")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Überraschung als HTML-Datei teilen"))
+    }
+
+    fun updateCard(card: StoryCard) {
+        onChange(surprise.copy(cards = surprise.cards.map { if (it.id == card.id) card else it }))
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Editor", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    TextButton(onClick = onBack) { Text("‹ Zurück") }
+                },
+                actions = {
+                    TextButton(onClick = onPreview) { Text("▶ Vorschau") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OutlinedTextField(
+                value = surprise.title,
+                onValueChange = { onChange(surprise.copy(title = it)) },
+                label = { Text("Titel") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Stimmung / Theme", fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(SurpriseThemes, key = { it.slug }) { theme ->
+                        FilterChip(
+                            selected = surprise.themeSlug == theme.slug,
+                            onClick = { onChange(surprise.copy(themeSlug = theme.slug)) },
+                            label = { Text(theme.name) },
+                        )
+                    }
+                }
+            }
+
+            // Live phone preview; tap left/right to flip through the cards.
+            StoryPreview(
+                surprise = surprise,
+                index = safeIndex,
+                onIndexChange = { selectedIndex = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(440.dp),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Karten (${surprise.cards.size}) — antippen zum Bearbeiten",
+                    fontWeight = FontWeight.SemiBold,
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(surprise.cards, key = { _, card -> card.id }) { index, card ->
+                        val selected = index == safeIndex
+                        Box(
+                            modifier = Modifier
+                                .size(width = 76.dp, height = 104.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.verticalGradient(surprise.theme.gradient))
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) {
+                                        surprise.theme.accentColor
+                                    } else {
+                                        Color.Black.copy(alpha = 0.12f)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable { selectedIndex = index }
+                                .padding(8.dp),
+                        ) {
+                            Column {
+                                Text(card.type.emoji, fontSize = 20.sp)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    card.headline.ifBlank { card.type.label },
+                                    color = surprise.theme.textColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "${index + 1}",
+                                    color = surprise.theme.mutedColor,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(CardType.entries, key = { it.name }) { type ->
+                        OutlinedButton(onClick = {
+                            onChange(surprise.copy(cards = surprise.cards + newCard(type)))
+                            selectedIndex = surprise.cards.size
+                        }) {
+                            Text("＋ ${type.emoji} ${type.label}")
+                        }
+                    }
+                }
+            }
+
+            if (selectedCard != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Karte ${safeIndex + 1}: ${selectedCard.type.emoji} ${selectedCard.type.label}",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    if (selectedCard.type == CardType.IMAGE ||
+                        selectedCard.type == CardType.TEXT_IMAGE
+                    ) {
+                        Text(
+                            "🖼️ Bild-Upload (Galerie, Komprimierung auf max. 1600 px) " +
+                                "kommt in Sprint 2b mit der Supabase-Anbindung.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (selectedCard.type != CardType.IMAGE) {
+                        OutlinedTextField(
+                            value = selectedCard.headline,
+                            onValueChange = { updateCard(selectedCard.copy(headline = it)) },
+                            label = { Text("Überschrift") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = selectedCard.bodyText,
+                            onValueChange = { updateCard(selectedCard.copy(bodyText = it)) },
+                            label = { Text("Text") },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                onChange(
+                                    surprise.copy(cards = surprise.cards.moved(safeIndex, safeIndex - 1)),
+                                )
+                                selectedIndex = (safeIndex - 1).coerceAtLeast(0)
+                            },
+                            enabled = safeIndex > 0,
+                        ) { Text("← Nach vorne") }
+                        OutlinedButton(
+                            onClick = {
+                                onChange(
+                                    surprise.copy(cards = surprise.cards.moved(safeIndex, safeIndex + 1)),
+                                )
+                                selectedIndex = (safeIndex + 1)
+                                    .coerceAtMost(surprise.cards.lastIndex)
+                            },
+                            enabled = safeIndex < surprise.cards.lastIndex,
+                        ) { Text("Nach hinten →") }
+                        OutlinedButton(
+                            onClick = {
+                                onChange(
+                                    surprise.copy(
+                                        cards = surprise.cards.filterNot { it.id == selectedCard.id },
+                                    ),
+                                )
+                                selectedIndex = (safeIndex - 1).coerceAtLeast(0)
+                            },
+                            enabled = surprise.cards.size > 1,
+                        ) { Text("Löschen") }
+                    }
+                }
+            }
+
+            Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) {
+                Text("▶ Als Story ansehen")
+            }
+            OutlinedButton(
+                onClick = { showExportDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("📄 Als HTML-Datei exportieren (ohne Server)")
+            }
+            Text(
+                "Die HTML-Datei enthält die komplette Überraschung und läuft offline " +
+                    "im Browser – einfach per WhatsApp, Mail oder Datei teilen. " +
+                    "Teilen-Link mit Code-Schutz und Ablaufdatum folgt in Sprint 3; " +
+                    "aktuell speichert die App nur lokal im Speicher (Dummy-Daten).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("Als HTML-Datei exportieren") },
+            text = {
+                Text(
+                    "Die Datei enthält die komplette Überraschung und funktioniert " +
+                        "ohne Server und ohne Internet.\n\n" +
+                        "Wichtig: Eine Datei kann keinen Code-Schutz und kein " +
+                        "Ablaufdatum erzwingen – wer die Datei hat, kann alles sehen " +
+                        "und sie weiterleiten. Für geschützte Überraschungen ist " +
+                        "später der private Link da.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExportDialog = false
+                    shareHtmlFile()
+                }) { Text("Teilen") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showExportDialog = false
+                        pendingExportHtml = HtmlExporter.export(surprise)
+                        saveHtmlLauncher.launch(HtmlExporter.fileName(surprise))
+                    }) { Text("Speichern") }
+                    TextButton(onClick = { showExportDialog = false }) { Text("Abbrechen") }
+                }
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Story preview (editor + fullscreen share the same rendering)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun StoryPreview(
+    surprise: Surprise,
+    index: Int,
+    onIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    fullscreen: Boolean = false,
+    onClose: (() -> Unit)? = null,
+) {
+    val theme = surprise.theme
+    val card = surprise.cards.getOrNull(index) ?: return
+
+    Box(
+        modifier = modifier
+            .clip(if (fullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(theme.gradient)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                surprise.cards.forEachIndexed { segmentIndex, _ ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (segmentIndex <= index) {
+                                    theme.accentColor
+                                } else {
+                                    theme.textColor.copy(alpha = 0.22f)
+                                },
+                            ),
+                    )
+                }
+            }
+
+            StoryCardContent(
+                card = card,
+                theme = theme,
+                onPrimaryAction = when {
+                    !fullscreen -> null
+                    card.type == CardType.COVER -> ({ onIndexChange((index + 1).coerceAtMost(surprise.cards.lastIndex)) })
+                    card.type == CardType.FINALE -> ({ onIndexChange(0) })
+                    else -> null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+        }
+
+        // Tap zones: left 35% back, rest forward — same as the web viewer.
+        Row(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(0.35f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onIndexChange((index - 1).coerceAtLeast(0)) },
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(0.65f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onIndexChange((index + 1).coerceAtMost(surprise.cards.lastIndex)) },
+            )
+        }
+
+        if (onClose != null) {
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 28.dp, end = 8.dp),
+            ) {
+                Text("✕ Schließen", color = theme.textColor, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewScreen(surprise: Surprise, onClose: () -> Unit) {
+    var index by remember(surprise.id) { mutableIntStateOf(0) }
+    StoryPreview(
+        surprise = surprise,
+        index = index.coerceIn(0, surprise.cards.lastIndex.coerceAtLeast(0)),
+        onIndexChange = { index = it },
+        modifier = Modifier.fillMaxSize(),
+        fullscreen = true,
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun StoryCardContent(
+    card: StoryCard,
+    theme: SurpriseTheme,
+    onPrimaryAction: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val headline: @Composable () -> Unit = {
+        if (card.headline.isNotBlank()) {
+            Text(
+                card.headline,
+                color = theme.textColor,
+                fontFamily = theme.fontFamily,
+                fontSize = 34.sp,
+                lineHeight = 40.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+    val body: @Composable () -> Unit = {
+        if (card.bodyText.isNotBlank()) {
+            Text(
+                card.bodyText,
+                color = theme.mutedColor,
+                fontFamily = theme.fontFamily,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+            )
+        }
+    }
+    val imagePlaceholder: @Composable (Modifier) -> Unit = { imageModifier ->
+        Box(
+            modifier = imageModifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF312E81), Color(0xFFBE185D), Color(0xFFF97316)),
+                    ),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🌅", fontSize = 64.sp)
+                Text(
+                    "Bild folgt",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                )
+            }
+        }
+    }
+
+    when (card.type) {
+        CardType.COVER, CardType.FINALE -> Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(if (card.type == CardType.COVER) "🎁" else "✨", fontSize = 56.sp)
+            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        card.headline,
+                        color = theme.textColor,
+                        fontFamily = theme.fontFamily,
+                        fontSize = 34.sp,
+                        lineHeight = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (card.bodyText.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            card.bodyText,
+                            color = theme.mutedColor,
+                            fontFamily = theme.fontFamily,
+                            fontSize = 17.sp,
+                            lineHeight = 24.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            val label = if (card.type == CardType.COVER) "Öffnen" else "Nochmal ansehen"
+            if (onPrimaryAction != null) {
+                Button(onClick = onPrimaryAction) { Text(label, fontSize = 17.sp) }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(theme.accentColor)
+                        .padding(horizontal = 32.dp, vertical = 14.dp),
+                ) {
+                    Text(label, color = theme.onAccentColor, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        CardType.IMAGE -> Column(modifier = modifier.padding(vertical = 16.dp)) {
+            imagePlaceholder(Modifier.fillMaxSize())
+        }
+
+        CardType.TEXT_IMAGE -> Column(
+            modifier = modifier.padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            imagePlaceholder(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+            headline()
+            body()
+        }
+
+        CardType.TEXT -> Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            headline()
+            Spacer(Modifier.height(14.dp))
+            body()
+        }
+    }
+}
