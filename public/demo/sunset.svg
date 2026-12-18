@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Sonnenuntergang über Hügeln">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#312e81"/>
+      <stop offset="0.45" stop-color="#be185d"/>
+      <stop offset="0.75" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#sky)"/>
+  <circle cx="400" cy="640" r="150" fill="#fef3c7"/>
+  <path d="M0 760 Q 200 660 420 740 T 800 720 V1000 H0 Z" fill="#581c87" opacity="0.75"/>
+  <path d="M0 850 Q 260 760 520 840 T 800 830 V1000 H0 Z" fill="#2e1065"/>
+  <g fill="#ffffff" opacity="0.9">
+    <circle cx="120" cy="120" r="4"/><circle cx="300" cy="80" r="3"/>
+    <circle cx="560" cy="140" r="4"/><circle cx="700" cy="90" r="3"/>
+    <circle cx="450" cy="200" r="3"/><circle cx="180" cy="260" r="3"/>
+  </g>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Sternenhimmel mit Mond">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#020617"/>
+      <stop offset="0.6" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#4c1d95"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#night)"/>
+  <circle cx="600" cy="220" r="90" fill="#fef9c3"/>
+  <circle cx="565" cy="195" r="80" fill="#1e1b4b"/>
+  <g fill="#ffffff">
+    <circle cx="100" cy="140" r="5"/><circle cx="240" cy="90" r="3"/>
+    <circle cx="380" cy="180" r="4"/><circle cx="150" cy="340" r="3"/>
+    <circle cx="480" cy="90" r="3"/><circle cx="700" cy="420" r="4"/>
+    <circle cx="300" cy="480" r="3"/><circle cx="90" cy="560" r="4"/>
+    <circle cx="620" cy="620" r="3"/><circle cx="430" cy="700" r="4"/>
+    <circle cx="200" cy="780" r="3"/><circle cx="720" cy="820" r="3"/>
+  </g>
+  <path d="M0 880 Q 220 800 460 870 T 800 860 V1000 H0 Z" fill="#0f172a"/>
+</svg>
