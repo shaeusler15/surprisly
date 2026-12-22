@@ -12,10 +12,16 @@ android {
         applicationId = "com.github.shaeusler15.surprisly"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.12.0"
+        versionCode = 19
+        versionName = "0.12.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // MediaPipe ships large native libraries per ABI; arm64 covers
+        // virtually all current phones and keeps the APK small.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
