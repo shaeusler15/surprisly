@@ -715,7 +715,11 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
             "Was auch immer kommt: Ich bin froh, dass unsere Wege sich gekreuzt haben.",
         ),
     )
-    val pool = middles + extras
+    // Composed texts from the offline text engine (fragment
+    // combinations by occasion/tone/relation) join the pool, so
+    // reshuffling produces genuinely new combinations.
+    val composed = composedMiddleTexts(answers).map { CardText(it.headline, it.body) }
+    val pool = middles + composed + extras
     val offset = if (pool.isEmpty()) 0 else ((answers.variant % pool.size) + pool.size) % pool.size
     val rotated = pool.drop(offset) + pool.take(offset)
 
@@ -757,11 +761,13 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
 
             answers.memory.isNotBlank() && !memoryPlaced -> {
                 memoryPlaced = true
-                usedHeadlines += "erinnerst du dich? 💭"
+                val memoryCard = memoryCardText(answers)
+                usedHeadlines += memoryCard.headline.lowercase()
+                usedBodies += memoryCard.body.lowercase()
                 cards += StoryCard(
                     CardType.TEXT,
-                    headline = "Erinnerst du dich? 💭",
-                    bodyText = answers.memory.trim(),
+                    headline = memoryCard.headline,
+                    bodyText = memoryCard.body,
                 )
             }
 
@@ -772,7 +778,10 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
                 val text = rotated.firstOrNull {
                     it.headline.lowercase() !in usedHeadlines &&
                         it.body.lowercase() !in usedBodies &&
-                        !(memoryPlaced && it.headline.startsWith("Erinnerst du dich"))
+                        !(memoryPlaced && (
+                            it.headline.startsWith("Erinnerst du dich") ||
+                                it.headline.startsWith("Weißt du noch")
+                            ))
                 } ?: rotated.first()
                 usedHeadlines += text.headline.lowercase()
                 usedBodies += text.body.lowercase()
