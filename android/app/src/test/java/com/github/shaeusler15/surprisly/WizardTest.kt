@@ -124,7 +124,7 @@ class WizardTest {
 
         val warm = headlines(WizardTone.WARM)
         assertEquals("Frohe Weihnachten, Mia! 🎄", warm.first())
-        assertTrue(warm.contains("Ein Jahr, viele Momente"))
+        assertTrue("warm headlines: $warm", warm.contains("Ein Jahr, viele Momente"))
         assertTrue(warm.contains("Dafür danke ich dir"))
         assertEquals("Auf ein gutes neues Jahr! ✨", warm.last())
 
