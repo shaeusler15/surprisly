@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the optional update check against GitHub Releases. -->
+    <!-- Update check and the optional offline-AI model download. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only for recording voice-note cards. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -13,6 +13,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Surprisly">
+
+        <!-- Optional, for the on-device AI runtime (MediaPipe). -->
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
 
         <activity
             android:name=".MainActivity"

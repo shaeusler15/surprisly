@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 /**
  * Creation assistant: a few multiple-choice questions instead of building
@@ -677,7 +678,10 @@ private fun occasionTexts(answers: WizardAnswers): Triple<CardText, List<CardTex
 }
 
 /** Turns the wizard answers into a ready-to-tweak surprise. */
-fun generateSurprise(answers: WizardAnswers): Surprise {
+fun generateSurprise(
+    answers: WizardAnswers,
+    aiTexts: List<AiCardText> = emptyList(),
+): Surprise {
     val (cover, middles, finale) = occasionTexts(answers)
     val name = answers.recipientName.trim()
 
@@ -719,7 +723,8 @@ fun generateSurprise(answers: WizardAnswers): Surprise {
     // combinations by occasion/tone/relation) join the pool, so
     // reshuffling produces genuinely new combinations.
     val composed = composedMiddleTexts(answers).map { CardText(it.headline, it.body) }
-    val pool = middles + composed + extras
+    val pool = aiTexts.map { CardText(it.headline, it.body) } +
+        middles + composed + extras
     val offset = if (pool.isEmpty()) 0 else ((answers.variant % pool.size) + pool.size) % pool.size
     val rotated = pool.drop(offset) + pool.take(offset)
 
@@ -808,6 +813,15 @@ fun WizardScreen(
 ) {
     var step by remember { mutableIntStateOf(0) }
     var answers by remember { mutableStateOf(WizardAnswers()) }
+    var aiTexts by remember { mutableStateOf<List<AiCardText>>(emptyList()) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    var showAiDialog by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (showAiDialog) {
+        AiModelsDialog(onDismiss = { showAiDialog = false })
+    }
 
     fun next(updated: WizardAnswers) {
         answers = updated
@@ -862,12 +876,13 @@ fun WizardScreen(
                         WIZARD_STEPS - 1 -> {
                             OutlinedButton(
                                 onClick = {
+                                    aiTexts = emptyList()
                                     answers = answers.copy(variant = answers.variant + 1)
                                 },
                                 modifier = Modifier.height(56.dp),
                             ) { Text("🎲 Texte") }
                             Button(
-                                onClick = { onCreate(generateSurprise(answers)) },
+                                onClick = { onCreate(generateSurprise(answers, aiTexts)) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(56.dp),
@@ -1070,6 +1085,71 @@ fun WizardScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(16.dp))
+                    val aiModel = activeAiModel(context)
+                    if (aiModel == null) {
+                        OutlinedButton(
+                            onClick = { showAiDialog = true },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) { Text("🤖 Offline-KI einrichten (optional)") }
+                        Text(
+                            "Mit einem heruntergeladenen KI-Modell schreibt " +
+                                "die App Texte direkt auf deinem Handy – " +
+                                "persönlicher, komplett offline.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Button(
+                            onClick = {
+                                aiBusy = true
+                                aiError = null
+                                scope.launch {
+                                    try {
+                                        aiTexts = generateAiCardTexts(
+                                            context,
+                                            aiModel,
+                                            answers,
+                                            answers.length.cardCount,
+                                        )
+                                    } catch (e: Exception) {
+                                        aiError = e.message
+                                            ?: "KI-Generierung fehlgeschlagen."
+                                    } finally {
+                                        aiBusy = false
+                                    }
+                                }
+                            },
+                            enabled = !aiBusy,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Text(
+                                if (aiBusy) {
+                                    "🤖 KI schreibt … (dauert ein paar Sekunden)"
+                                } else if (aiTexts.isEmpty()) {
+                                    "🤖 Texte mit KI schreiben (${aiModel.name})"
+                                } else {
+                                    "🤖 Nochmal mit KI schreiben"
+                                },
+                            )
+                        }
+                        if (aiTexts.isNotEmpty()) {
+                            Text(
+                                "✅ ${aiTexts.size} KI-Texte bereit – sie werden " +
+                                    "beim Erstellen verwendet. Mit 🎲 unten " +
+                                    "kommst du zurück zur Text-Engine.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        aiError?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         "Unten kannst du mit 🎲 andere Texte würfeln oder die " +

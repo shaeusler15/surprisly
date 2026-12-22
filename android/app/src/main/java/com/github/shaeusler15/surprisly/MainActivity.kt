@@ -279,6 +279,10 @@ private fun DashboardScreen(
 ) {
     var pendingDelete by remember { mutableStateOf<Surprise?>(null) }
     var showNewDialog by remember { mutableStateOf(false) }
+    var showAiDialog by remember { mutableStateOf(false) }
+    if (showAiDialog) {
+        AiModelsDialog(onDismiss = { showAiDialog = false })
+    }
 
     // Full backup (ZIP: data + images) and restore, via system dialogs.
     val context = LocalContext.current
@@ -366,6 +370,10 @@ private fun DashboardScreen(
                             .weight(1f)
                             .height(52.dp),
                     ) { Text("💾 Full-Backup") }
+                    OutlinedButton(
+                        onClick = { showAiDialog = true },
+                        modifier = Modifier.height(52.dp),
+                    ) { Text("🤖 KI") }
                     OutlinedButton(
                         onClick = {
                             restoreLauncher.launch(
