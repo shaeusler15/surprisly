@@ -110,6 +110,37 @@ class WizardTest {
     }
 
     @Test
+    fun `christmas sequences match the prepared texts per tone`() {
+        fun headlines(tone: WizardTone): List<String> = generateSurprise(
+            WizardAnswers(
+                occasion = WizardOccasion.CHRISTMAS,
+                tone = tone,
+                length = WizardLength.MEDIUM,
+                recipientName = "Mia",
+                memory = "Unser Abend im Dezember …",
+            ),
+        ).cards.map { it.headline }
+
+        val warm = headlines(WizardTone.WARM)
+        assertEquals("Frohe Weihnachten, Mia! 🎄", warm.first())
+        assertTrue(warm.contains("Ein Jahr, viele Momente"))
+        assertTrue(warm.contains("Dafür danke ich dir"))
+        assertEquals("Auf ein gutes neues Jahr! ✨", warm.last())
+
+        val funny = headlines(WizardTone.FUNNY)
+        assertEquals("Achtung, Mia! ⚠️", funny.first())
+        assertTrue(funny.any { it.startsWith("Bilanz ") })
+        assertTrue(funny.contains("Offizielle Auszeichnung 🏆"))
+        assertEquals("Frohe Weihnachten! 🎅", funny.last())
+
+        val short = headlines(WizardTone.SHORT)
+        assertEquals("Mia, frohe Weihnachten.", short.first())
+        assertTrue(short.contains("Dieses Jahr war viel los."))
+        assertTrue(short.contains("Danke."))
+        assertEquals("Bis bald.", short.last())
+    }
+
+    @Test
     fun `theme suggestion follows tone and occasion`() {
         assertEquals("playful", suggestedThemeSlug(WizardAnswers(tone = WizardTone.FUNNY)))
         assertEquals("minimal", suggestedThemeSlug(WizardAnswers(tone = WizardTone.SHORT)))

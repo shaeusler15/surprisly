@@ -328,43 +328,126 @@ private fun occasionTexts(answers: WizardAnswers): Triple<CardText, List<CardTex
             ),
         )
 
-        WizardOccasion.CHRISTMAS -> Triple(
-            CardText(
-                if (name.isEmpty()) "Frohe Weihnachten! 🎄" else "Frohe Weihnachten, $name! 🎄",
-                when {
-                    funny -> "Der Weihnachtsmann war beschäftigt, also übernehme ich das hier persönlich."
-                    poetic -> "Wenn draußen die Lichter leuchten, denke ich an die Menschen, die mein Jahr hell gemacht haben."
-                    short -> "Ein kleiner Gruß zur Weihnachtszeit."
-                    else -> "Zwischen Plätzchen und Lichterglanz wollte ich dir was zeigen."
-                },
-            ),
-            listOf(
-                CardText(
-                    "Zeit, Danke zu sagen",
-                    "Für ein Jahr voller Momente, Gespräche und gemeinsamer Erinnerungen – danke, dass du Teil davon warst.",
-                ),
-                CardText(
-                    "Was ich dir wünsche",
-                    when {
-                        funny -> "Plätzchen ohne Hüftgold, Geschenke ohne Umtauschstress und Verwandte in homöopathischen Dosen."
-                        poetic -> "Ruhe im Herzen, Wärme im Haus und Menschen um dich, die dich lieben."
-                        else -> "Gesundheit, Ruhe und Zeit mit den Menschen, die dir wichtig sind."
-                    },
-                ),
-                CardText(
-                    "Und fürs neue Jahr",
-                    "Möge es dir bringen, was du dir wünschst – und ein paar schöne Überraschungen obendrauf.",
-                ),
-                CardText(
-                    "Schön, dass es dich gibt",
-                    "Nicht nur an Weihnachten. Aber heute sage ich es mal ganz offiziell.",
-                ),
-            ),
-            CardText(
-                "Frohe Weihnachten! ✨",
-                if (short) "Genieß die Feiertage." else "Hab wunderbare Feiertage und einen guten Start ins neue Jahr.",
-            ),
-        )
+        WizardOccasion.CHRISTMAS -> {
+            val year = java.time.Year.now().value
+            when {
+                funny -> Triple(
+                    CardText(
+                        if (name.isEmpty()) "Achtung! ⚠️" else "Achtung, $name! ⚠️",
+                        "Dies ist eine offizielle Weihnachts-Überraschung. Weiterwischen auf eigene Gefahr.",
+                    ),
+                    listOf(
+                        CardText(
+                            "Bilanz $year",
+                            "Kekse: viele. Vorsätze: gebrochen. Du als Mensch: weiterhin top.",
+                        ),
+                        CardText(
+                            "Offizielle Auszeichnung 🏆",
+                            "Hiermit verleihe ich dir den Titel „Beste Begleitung $year“. Keine Widerrede.",
+                        ),
+                        CardText(
+                            "Dein Preis",
+                            "Ein Wunsch, den du ${year + 1} bei mir einlösen darfst. Kleingedrucktes gibt es nicht.",
+                        ),
+                        CardText(
+                            "Was ich dir wünsche",
+                            "Plätzchen ohne Hüftgold, Geschenke ohne Umtauschstress und Verwandte in homöopathischen Dosen.",
+                        ),
+                    ),
+                    CardText(
+                        "Frohe Weihnachten! 🎅",
+                        "Und falls du dich fragst: Ja, die Karte habe ich extra für dich gemacht.",
+                    ),
+                )
+
+                short -> Triple(
+                    CardText(
+                        if (name.isEmpty()) "Frohe Weihnachten." else "$name, frohe Weihnachten.",
+                        "Mehr als diese paar Karten braucht es nicht.",
+                    ),
+                    listOf(
+                        CardText(
+                            "Dieses Jahr war viel los.",
+                            "Gut, dass du dabei warst.",
+                        ),
+                        CardText(
+                            "Danke.",
+                            "Für alles, was selbstverständlich wirkte und es nicht war.",
+                        ),
+                        CardText(
+                            "Ich wünsche dir Ruhe.",
+                            "Und Menschen um dich, die dir guttun.",
+                        ),
+                        CardText(
+                            "Schön, dass es dich gibt.",
+                            "Nicht nur an Weihnachten. Aber heute sage ich es mal ganz offiziell.",
+                        ),
+                    ),
+                    CardText(
+                        "Bis bald.",
+                        "Genieß die Feiertage und komm gut ins neue Jahr.",
+                    ),
+                )
+
+                poetic -> Triple(
+                    CardText(
+                        if (name.isEmpty()) "Frohe Weihnachten! 🎄" else "Frohe Weihnachten, $name! 🎄",
+                        "Wenn draußen die Lichter leuchten, denke ich an die Menschen, die mein Jahr hell gemacht haben.",
+                    ),
+                    listOf(
+                        CardText(
+                            "Zeit, Danke zu sagen",
+                            "Für ein Jahr voller Momente, Gespräche und gemeinsamer Erinnerungen – danke, dass du Teil davon warst.",
+                        ),
+                        CardText(
+                            "Was ich dir wünsche",
+                            "Ruhe im Herzen, Wärme im Haus und Menschen um dich, die dich lieben.",
+                        ),
+                        CardText(
+                            "Und fürs neue Jahr",
+                            "Möge es dir bringen, was du dir wünschst – und ein paar schöne Überraschungen obendrauf.",
+                        ),
+                        CardText(
+                            "Schön, dass es dich gibt",
+                            "Nicht nur an Weihnachten. Aber heute sage ich es mal ganz offiziell.",
+                        ),
+                    ),
+                    CardText(
+                        "Frohe Weihnachten! ✨",
+                        "Hab wunderbare Feiertage und einen guten Start ins neue Jahr.",
+                    ),
+                )
+
+                else -> Triple(
+                    CardText(
+                        if (name.isEmpty()) "Frohe Weihnachten! 🎄" else "Frohe Weihnachten, $name! 🎄",
+                        "Diese Karte kommt nicht von der Stange – sie ist nur für dich.",
+                    ),
+                    listOf(
+                        CardText(
+                            "Ein Jahr, viele Momente",
+                            "Manche waren laut, manche leise. Die besten hatten eins gemeinsam: dich.",
+                        ),
+                        CardText(
+                            "Dafür danke ich dir",
+                            "Für deine Zeit, dein Zuhören und dafür, dass man sich auf dich verlassen kann.",
+                        ),
+                        CardText(
+                            "Mein Wunsch für dich",
+                            "Ruhige Feiertage, gutes Essen und mindestens einen Moment, in dem du gar nichts musst.",
+                        ),
+                        CardText(
+                            "Zeit, Danke zu sagen",
+                            "Für ein Jahr voller Momente, Gespräche und gemeinsamer Erinnerungen – danke, dass du Teil davon warst.",
+                        ),
+                    ),
+                    CardText(
+                        "Auf ein gutes neues Jahr! ✨",
+                        "Ich freue mich auf alles, was wir ${year + 1} zusammen erleben.",
+                    ),
+                )
+            }
+        }
 
         WizardOccasion.WEDDING -> Triple(
             CardText(
