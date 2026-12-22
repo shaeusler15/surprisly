@@ -69,6 +69,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Shapes
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -113,7 +115,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(
-                colorScheme = lightColorScheme(
+                colorScheme = if (isSystemInDarkTheme()) darkColorScheme(
+                    primary = Color(0xFFFB7185),
+                    onPrimary = Color(0xFF4C0519),
+                    primaryContainer = Color(0xFF881337),
+                    onPrimaryContainer = Color(0xFFFFE4E6),
+                    secondary = Color(0xFFFB923C),
+                    onSecondary = Color(0xFF431407),
+                    secondaryContainer = Color(0xFF7C2D12),
+                    onSecondaryContainer = Color(0xFFFFEDD5),
+                    background = Color(0xFF1C0A10),
+                    onBackground = Color(0xFFFFE4E6),
+                    surface = Color(0xFF2A1219),
+                    onSurface = Color(0xFFFFE4E6),
+                    surfaceVariant = Color(0xFF4A1F2B),
+                    onSurfaceVariant = Color(0xFFFECDD3),
+                    outline = Color(0xFF7F1D3A),
+                ) else lightColorScheme(
                     primary = Color(0xFFE11D48),
                     onPrimary = Color.White,
                     primaryContainer = Color(0xFFFFE4E6),
@@ -474,7 +492,7 @@ private fun DashboardScreen(
                         .fillMaxWidth()
                         .clickable { onOpen(surprise.id) },
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                 ) {
                     // Theme gradient strip on top of each card.

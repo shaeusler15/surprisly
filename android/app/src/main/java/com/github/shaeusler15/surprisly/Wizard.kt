@@ -1028,7 +1028,7 @@ fun WizardScreen(
                                         Modifier
                                     },
                                 ),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         ) {
                             Row(
@@ -1115,7 +1115,7 @@ private fun WizardOption(
                     Modifier
                 },
             ),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
