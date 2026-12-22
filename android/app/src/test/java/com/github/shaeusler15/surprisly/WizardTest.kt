@@ -116,6 +116,7 @@ class WizardTest {
                 occasion = WizardOccasion.CHRISTMAS,
                 tone = tone,
                 length = WizardLength.MEDIUM,
+                withPhotos = false,
                 recipientName = "Mia",
                 memory = "Unser Abend im Dezember …",
             ),
