@@ -55,7 +55,11 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,7 +93,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -325,6 +331,36 @@ private fun DashboardScreen(
                 ),
             )
         },
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { backupLauncher.launch(Storage.backupFileName()) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                    ) { Text("💾 Full-Backup") }
+                    OutlinedButton(
+                        onClick = {
+                            restoreLauncher.launch(
+                                arrayOf("application/zip", "application/octet-stream"),
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                    ) { Text("📥 Restore") }
+                }
+            }
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showNewDialog = true },
@@ -397,19 +433,6 @@ private fun DashboardScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { backupLauncher.launch(Storage.backupFileName()) },
-                    ) { Text("💾 Full-Backup") }
-                    OutlinedButton(
-                        onClick = {
-                            restoreLauncher.launch(
-                                arrayOf("application/zip", "application/octet-stream"),
-                            )
-                        },
-                    ) { Text("📥 Restore") }
-                }
                 Spacer(Modifier.height(4.dp))
             }
 
@@ -727,6 +750,9 @@ private fun EditorScreen(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val haptics = LocalHapticFeedback.current
+
     // Voice note recording/playback for VOICE cards.
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
     var recordingCardId by remember { mutableStateOf<String?>(null) }
@@ -769,6 +795,7 @@ private fun EditorScreen(
             .onSuccess {
                 recorder = newRecorder
                 recordingCardId = card.id
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             .onFailure {
                 voiceError = "Aufnahme konnte nicht gestartet werden. " +
@@ -809,13 +836,37 @@ private fun EditorScreen(
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("‹ Zurück") }
                 },
-                actions = {
-                    TextButton(onClick = onPreview) { Text("▶ Vorschau") }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { showExportDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                    ) { Text("📄 Exportieren") }
+                    Button(
+                        onClick = onPreview,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                    ) { Text("▶ Vorschau") }
+                }
+            }
         },
     ) { padding ->
         Column(
@@ -910,7 +961,16 @@ private fun EditorScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val cardStripState = rememberLazyListState()
+                LaunchedEffect(safeIndex) {
+                    if (draggingCardId == null) {
+                        cardStripState.animateScrollToItem(safeIndex)
+                    }
+                }
+                LazyRow(
+                    state = cardStripState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     itemsIndexed(surprise.cards, key = { _, card -> card.id }) { index, card ->
                         val selected = index == safeIndex
                         val dragging = draggingCardId == card.id
@@ -1016,10 +1076,14 @@ private fun EditorScreen(
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(CardType.entries, key = { it.name }) { type ->
-                        OutlinedButton(onClick = {
-                            onChange(surprise.copy(cards = surprise.cards + newCard(type)))
-                            selectedIndex = surprise.cards.size
-                        }) {
+                        OutlinedButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onChange(surprise.copy(cards = surprise.cards + newCard(type)))
+                                selectedIndex = surprise.cards.size
+                            },
+                            modifier = Modifier.height(52.dp),
+                        ) {
                             Text("＋ ${type.emoji} ${type.label}")
                         }
                     }
@@ -1194,12 +1258,25 @@ private fun EditorScreen(
                         ) { Text("Nach hinten →") }
                         OutlinedButton(
                             onClick = {
+                                val deletedCard = selectedCard
+                                val deletedIndex = safeIndex
+                                val before = surprise
                                 onChange(
                                     surprise.copy(
-                                        cards = surprise.cards.filterNot { it.id == selectedCard.id },
+                                        cards = surprise.cards.filterNot { it.id == deletedCard.id },
                                     ),
                                 )
                                 selectedIndex = (safeIndex - 1).coerceAtLeast(0)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Karte gelöscht",
+                                        actionLabel = "Rückgängig",
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        onChange(before)
+                                        selectedIndex = deletedIndex
+                                    }
+                                }
                             },
                             enabled = surprise.cards.size > 1,
                         ) { Text("Löschen") }
@@ -1207,15 +1284,6 @@ private fun EditorScreen(
                 }
             }
 
-            Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) {
-                Text("▶ Als Story ansehen")
-            }
-            OutlinedButton(
-                onClick = { showExportDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("📄 Als HTML-Datei exportieren (ohne Server)")
-            }
             Text(
                 "Die HTML-Datei enthält die komplette Überraschung und läuft offline " +
                     "im Browser – einfach per WhatsApp, Mail oder Datei teilen. " +
@@ -1522,11 +1590,14 @@ private fun StoryPreview(
         }
 
         if (onClose != null) {
-            TextButton(
-                onClick = onClose,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 28.dp, end = 8.dp),
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 20.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(theme.textColor.copy(alpha = 0.16f))
+                    .clickable { onClose() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text("✕ Schließen", color = theme.textColor, fontWeight = FontWeight.SemiBold)
             }

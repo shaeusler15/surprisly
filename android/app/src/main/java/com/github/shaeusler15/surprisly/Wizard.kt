@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -808,15 +809,72 @@ fun WizardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("✨ Assistent", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    TextButton(onClick = { if (step > 0) step-- else onCancel() }) {
-                        Text(if (step > 0) "‹ Zurück" else "Abbrechen")
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
+        },
+        // Thumb zone: navigation lives at the bottom, not in the top bar.
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = { if (step > 0) step-- else onCancel() },
+                        modifier = Modifier.height(56.dp),
+                    ) {
+                        Text(if (step > 0) "‹ Zurück" else "Abbrechen")
+                    }
+                    when (step) {
+                        1 -> Button(
+                            onClick = { next(answers) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                        ) { Text("Weiter") }
+
+                        5 -> Button(
+                            onClick = { next(answers) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                        ) {
+                            Text(if (answers.memory.isBlank()) "Überspringen" else "Weiter")
+                        }
+
+                        WIZARD_STEPS - 1 -> {
+                            OutlinedButton(
+                                onClick = {
+                                    answers = answers.copy(variant = answers.variant + 1)
+                                },
+                                modifier = Modifier.height(56.dp),
+                            ) { Text("🎲 Texte") }
+                            Button(
+                                onClick = { onCreate(generateSurprise(answers)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp),
+                            ) { Text("🎁 Erstellen") }
+                        }
+
+                        else -> Text(
+                            "Schritt ${step + 1} von $WIZARD_STEPS – " +
+                                "tippe einfach eine Option an",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         },
     ) { padding ->
         Column(
@@ -879,10 +937,6 @@ fun WizardScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { next(answers) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Weiter")
-                    }
                 }
 
                 2 -> {
@@ -944,10 +998,6 @@ fun WizardScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = { next(answers) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (answers.memory.isBlank()) "Überspringen" else "Weiter")
-                    }
                 }
 
                 else -> {
@@ -1012,19 +1062,12 @@ fun WizardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(
-                        onClick = { answers = answers.copy(variant = answers.variant + 1) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("🎲 Andere Texte") }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { onCreate(generateSurprise(answers)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("🎁 Überraschung erstellen") }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                        Text("Abbrechen")
-                    }
+                    Text(
+                        "Unten kannst du mit 🎲 andere Texte würfeln oder die " +
+                            "Überraschung direkt erstellen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
