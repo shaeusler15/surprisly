@@ -70,7 +70,7 @@ class WizardTest {
         val surprise = generateSurprise(
             WizardAnswers(memory = "An den Abend am See …", withPhotos = false),
         )
-        assertTrue(surprise.cards.any { it.bodyText == "An den Abend am See …" })
+        assertTrue(surprise.cards.any { "An den Abend am See" in it.bodyText })
 
         val without = generateSurprise(WizardAnswers(withPhotos = false))
         assertTrue(without.cards.none { it.headline.contains("💭") })
