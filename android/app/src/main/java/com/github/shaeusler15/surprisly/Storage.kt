@@ -25,12 +25,19 @@ object Storage {
     private const val DATA_FILE = "surprisly-data.json"
     private const val BACKUP_JSON = "backup.json"
     const val IMAGES_DIR = "images"
+    const val AUDIO_DIR = "audio"
 
     fun imagesDir(context: Context): File =
         File(context.filesDir, IMAGES_DIR).apply { mkdirs() }
 
     fun imageFile(context: Context, fileName: String): File =
         File(imagesDir(context), File(fileName).name)
+
+    fun audioDir(context: Context): File =
+        File(context.filesDir, AUDIO_DIR).apply { mkdirs() }
+
+    fun audioFile(context: Context, fileName: String): File =
+        File(audioDir(context), File(fileName).name)
 
     // -- Working data -------------------------------------------------------
 
@@ -67,6 +74,18 @@ object Storage {
                 file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+
+            val audioNames = surprises
+                .flatMap { it.cards }
+                .mapNotNull { it.audioUri }
+                .distinct()
+            for (name in audioNames) {
+                val file = audioFile(context, name)
+                if (!file.exists()) continue
+                zip.putNextEntry(ZipEntry("$AUDIO_DIR/${file.name}"))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
         }
     }
 
@@ -88,6 +107,11 @@ object Storage {
                     entry.name.startsWith("$IMAGES_DIR/") && !entry.isDirectory -> {
                         // File(...).name strips any path traversal from the entry.
                         val target = imageFile(context, entry.name)
+                        target.outputStream().use { zip.copyTo(it) }
+                    }
+
+                    entry.name.startsWith("$AUDIO_DIR/") && !entry.isDirectory -> {
+                        val target = audioFile(context, entry.name)
                         target.outputStream().use { zip.copyTo(it) }
                     }
                 }
@@ -134,7 +158,8 @@ object Storage {
                         .put("type", card.type.name)
                         .put("headline", card.headline)
                         .put("bodyText", card.bodyText)
-                        .put("imageUri", card.imageUri ?: JSONObject.NULL),
+                        .put("imageUri", card.imageUri ?: JSONObject.NULL)
+                        .put("audioUri", card.audioUri ?: JSONObject.NULL),
                 )
             }
             surprisesJson.put(
@@ -173,6 +198,7 @@ object Storage {
                     headline = cardJson.optString("headline"),
                     bodyText = cardJson.optString("bodyText"),
                     imageUri = cardJson.optNullableString("imageUri"),
+                    audioUri = cardJson.optNullableString("audioUri"),
                 )
             }
             result += Surprise(

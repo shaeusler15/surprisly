@@ -34,6 +34,7 @@ object HtmlExporter {
     fun export(
         surprise: Surprise,
         imageDataUris: Map<String, String> = emptyMap(),
+        audioDataUris: Map<String, String> = emptyMap(),
     ): String {
         val theme = surprise.theme
         val gradient = theme.gradient.joinToString(", ") { it.toCss() }
@@ -49,7 +50,7 @@ object HtmlExporter {
             """<span class="segment"></span>"""
         }
         val cards = surprise.cards.mapIndexed { index, card ->
-            cardHtml(card, index, surprise.cards.size, imageDataUris[card.id])
+            cardHtml(card, index, surprise.cards.size, imageDataUris[card.id], audioDataUris[card.id])
         }.joinToString("\n")
 
         return """<!DOCTYPE html>
@@ -115,6 +116,7 @@ object HtmlExporter {
   .image small { font-size: 13px; }
   .image img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .text-image { gap: 20px; }
+  .voice-audio { position: relative; z-index: 20; width: 100%; max-width: 340px; margin-top: 8px; }
   .tap-zones { position: absolute; inset: 0; z-index: 10; display: flex; }
   .tap-zones div:first-child { width: 35%; }
   .tap-zones div:last-child { flex: 1; }
@@ -134,6 +136,7 @@ $cards
   var segments = Array.prototype.slice.call(document.querySelectorAll('.segment'));
   var index = 0;
   function show(next) {
+    document.querySelectorAll('audio').forEach(function (audio) { audio.pause(); });
     index = Math.max(0, Math.min(next, cards.length - 1));
     cards.forEach(function (card, i) { card.classList.toggle('active', i === index); });
     segments.forEach(function (segment, i) { segment.classList.toggle('done', i <= index); });
@@ -148,6 +151,11 @@ $cards
   });
   document.querySelectorAll('[data-action="restart"]').forEach(function (btn) {
     btn.addEventListener('click', function (event) { event.stopPropagation(); show(0); });
+  });
+  document.querySelectorAll('audio').forEach(function (audio) {
+    ['click', 'touchstart', 'touchend'].forEach(function (type) {
+      audio.addEventListener(type, function (event) { event.stopPropagation(); }, { passive: true });
+    });
   });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); next(); }
@@ -206,6 +214,7 @@ $cards
         index: Int,
         total: Int,
         imageDataUri: String?,
+        audioDataUri: String?,
     ): String {
         val headline = if (card.headline.isNotBlank()) {
             "<h1>${escapeHtml(card.headline)}</h1>"
@@ -247,6 +256,20 @@ $cards
                 $body
             """.trimIndent()
 
+            CardType.VOICE -> {
+                val player = if (audioDataUri != null) {
+                    """<audio class="voice-audio" controls preload="metadata" src="$audioDataUri"></audio>"""
+                } else {
+                    """<p class="hint">🎙️ Sprachnachricht folgt</p>"""
+                }
+                """
+                <div class="emoji">🎙️</div>
+                $headline
+                $body
+                $player
+                """.trimIndent()
+            }
+
             CardType.TEXT -> """
                 $headline
                 $body
@@ -254,7 +277,7 @@ $cards
         }
 
         val layoutClass = when (card.type) {
-            CardType.COVER, CardType.FINALE -> "center"
+            CardType.COVER, CardType.FINALE, CardType.VOICE -> "center"
             CardType.TEXT_IMAGE -> "text-image"
             CardType.IMAGE -> ""
             CardType.TEXT -> "left"

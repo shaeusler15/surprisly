@@ -16,6 +16,7 @@ enum class CardType(val label: String, val emoji: String) {
     TEXT("Text", "💬"),
     IMAGE("Bild", "🖼️"),
     TEXT_IMAGE("Text + Bild", "🌅"),
+    VOICE("Sprachnachricht", "🎙️"),
     FINALE("Finale", "✨"),
 }
 
@@ -29,8 +30,10 @@ data class StoryCard(
     val id: String = UUID.randomUUID().toString(),
     val headline: String = "",
     val bodyText: String = "",
-    /** Local URI or remote URL; null until image upload lands (Sprint 2b). */
+    /** Local image file name in filesDir/images, or null. */
     val imageUri: String? = null,
+    /** Local voice recording file name in filesDir/audio, or null. */
+    val audioUri: String? = null,
 )
 
 data class SurpriseTheme(
@@ -233,6 +236,11 @@ fun newCard(type: CardType): StoryCard = when (type) {
     CardType.TEXT -> StoryCard(type, headline = "Überschrift", bodyText = "Dein Text …")
     CardType.IMAGE -> StoryCard(type)
     CardType.TEXT_IMAGE -> StoryCard(type, headline = "Und dann das hier", bodyText = "…")
+    CardType.VOICE -> StoryCard(
+        type,
+        headline = "Eine Nachricht für dich 🎙️",
+        bodyText = "Drück auf Play und hör zu …",
+    )
     CardType.FINALE -> StoryCard(type, headline = "Danke, dass es dich gibt. ❤️")
 }
 

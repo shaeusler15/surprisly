@@ -1,6 +1,8 @@
 package com.github.shaeusler15.surprisly
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -62,6 +64,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -609,7 +612,11 @@ private fun EditorScreen(
     }
 
     fun exportHtml(): String =
-        HtmlExporter.export(surprise, Images.dataUrisFor(context, surprise))
+        HtmlExporter.export(
+            surprise,
+            Images.dataUrisFor(context, surprise),
+            Audio.dataUrisFor(context, surprise),
+        )
 
     fun shareHtmlFile() {
         val html = exportHtml()
@@ -663,6 +670,81 @@ private fun EditorScreen(
                         ?: "Das Bild konnte nicht übernommen werden."
                 }
             }
+        }
+    }
+
+    // Voice note recording/playback for VOICE cards.
+    var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
+    var recordingCardId by remember { mutableStateOf<String?>(null) }
+    var recordingSeconds by remember { mutableIntStateOf(0) }
+    var voiceError by remember { mutableStateOf<String?>(null) }
+    val voicePlayer = remember { VoicePlayer() }
+    var playingCardId by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            recorder?.cancel()
+            voicePlayer.stop()
+        }
+    }
+    LaunchedEffect(recordingCardId) {
+        if (recordingCardId != null) {
+            recordingSeconds = 0
+            while (recordingSeconds < Audio.MAX_SECONDS) {
+                kotlinx.coroutines.delay(1000)
+                recordingSeconds++
+            }
+            // Max duration reached: finish like a manual stop.
+            val cardId = recordingCardId
+            val active = recorder
+            recorder = null
+            recordingCardId = null
+            if (cardId != null && active != null && active.stop()) {
+                surprise.cards.firstOrNull { it.id == cardId }?.let { card ->
+                    updateCard(card.copy(audioUri = Audio.fileNameFor(cardId)))
+                }
+            }
+        }
+    }
+
+    fun startRecording(card: StoryCard) {
+        voicePlayer.stop()
+        playingCardId = null
+        val target = Audio.file(context, Audio.fileNameFor(card.id))
+        val newRecorder = VoiceRecorder(context, target)
+        runCatching { newRecorder.start() }
+            .onSuccess {
+                recorder = newRecorder
+                recordingCardId = card.id
+            }
+            .onFailure {
+                voiceError = "Aufnahme konnte nicht gestartet werden. " +
+                    "Ist das Mikrofon vielleicht gerade belegt?"
+            }
+    }
+
+    fun stopRecording() {
+        val cardId = recordingCardId ?: return
+        val active = recorder
+        recorder = null
+        recordingCardId = null
+        if (active != null && active.stop()) {
+            surprise.cards.firstOrNull { it.id == cardId }?.let { card ->
+                updateCard(card.copy(audioUri = Audio.fileNameFor(cardId)))
+            }
+        } else {
+            voiceError = "Die Aufnahme war zu kurz oder konnte nicht gespeichert werden."
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val card = selectedCard
+        if (granted && card != null && card.type == CardType.VOICE) {
+            startRecording(card)
+        } else if (!granted) {
+            voiceError = "Ohne Mikrofon-Erlaubnis kann ich nichts aufnehmen. " +
+                "Du kannst sie in den App-Einstellungen nachträglich erlauben."
         }
     }
 
@@ -929,6 +1011,93 @@ private fun EditorScreen(
                         )
                     }
 
+                    if (selectedCard.type == CardType.VOICE) {
+                        val isRecording = recordingCardId == selectedCard.id
+                        val hasRecording = Audio.exists(context, selectedCard.audioUri)
+                        val duration = selectedCard.audioUri?.let {
+                            Audio.durationSeconds(context, it)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (isRecording) {
+                                Button(onClick = { stopRecording() }) {
+                                    Text("⏹ Stopp (${recordingSeconds}s)")
+                                }
+                            } else {
+                                OutlinedButton(onClick = {
+                                    if (context.checkSelfPermission(
+                                            Manifest.permission.RECORD_AUDIO,
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        startRecording(selectedCard)
+                                    } else {
+                                        micPermissionLauncher.launch(
+                                            Manifest.permission.RECORD_AUDIO,
+                                        )
+                                    }
+                                }) {
+                                    Text(
+                                        if (hasRecording) {
+                                            "🎙️ Neu aufnehmen"
+                                        } else {
+                                            "🎙️ Aufnehmen"
+                                        },
+                                    )
+                                }
+                            }
+                            if (hasRecording && !isRecording) {
+                                OutlinedButton(onClick = {
+                                    if (playingCardId == selectedCard.id) {
+                                        voicePlayer.stop()
+                                        playingCardId = null
+                                    } else {
+                                        playingCardId = selectedCard.id
+                                        voicePlayer.play(
+                                            Audio.file(
+                                                context,
+                                                selectedCard.audioUri!!,
+                                            ),
+                                        ) { playingCardId = null }
+                                    }
+                                }) {
+                                    Text(
+                                        if (playingCardId == selectedCard.id) {
+                                            "⏸ Stopp"
+                                        } else {
+                                            "▶ Anhören" +
+                                                (duration?.let { " (${it}s)" } ?: "")
+                                        },
+                                    )
+                                }
+                                OutlinedButton(onClick = {
+                                    voicePlayer.stop()
+                                    playingCardId = null
+                                    selectedCard.audioUri?.let {
+                                        Audio.file(context, it).delete()
+                                    }
+                                    updateCard(selectedCard.copy(audioUri = null))
+                                }) { Text("Löschen") }
+                            }
+                        }
+                        Text(
+                            if (isRecording) {
+                                "Aufnahme läuft … max. ${Audio.MAX_SECONDS} Sekunden."
+                            } else {
+                                "Deine Stimme wird lokal gespeichert und in die " +
+                                    "HTML-Datei eingebettet – der Empfänger drückt " +
+                                    "einfach auf Play."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        voiceError?.let { message ->
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
                     if (selectedCard.type != CardType.IMAGE) {
                         OutlinedTextField(
                             value = selectedCard.headline,
@@ -1106,6 +1275,16 @@ private fun StoryPreview(
 ) {
     val theme = surprise.theme
     val card = surprise.cards.getOrNull(index) ?: return
+    val context = LocalContext.current
+    val voicePlayer = remember { VoicePlayer() }
+    var voicePlaying by remember { mutableStateOf(false) }
+    LaunchedEffect(index) {
+        voicePlayer.stop()
+        voicePlaying = false
+    }
+    DisposableEffect(Unit) {
+        onDispose { voicePlayer.stop() }
+    }
 
     Box(
         modifier = modifier
@@ -1221,6 +1400,30 @@ private fun StoryPreview(
             ) {
                 Text(
                     if (card.type == CardType.COVER) "Öffnen" else "Nochmal ansehen",
+                    fontSize = 17.sp,
+                )
+            }
+        }
+
+        if (fullscreen && card.type == CardType.VOICE && card.audioUri != null) {
+            Button(
+                onClick = {
+                    if (voicePlaying) {
+                        voicePlayer.stop()
+                        voicePlaying = false
+                    } else {
+                        voicePlaying = true
+                        voicePlayer.play(Audio.file(context, card.audioUri)) {
+                            voicePlaying = false
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 56.dp),
+            ) {
+                Text(
+                    if (voicePlaying) "⏸ Pause" else "▶ Sprachnachricht anhören",
                     fontSize = 17.sp,
                 )
             }
@@ -1385,6 +1588,63 @@ private fun StoryCardContent(
             )
             headline()
             body()
+        }
+
+        CardType.VOICE -> Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("🎙️", fontSize = 56.sp)
+            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        card.headline,
+                        color = theme.textColor,
+                        fontFamily = theme.fontFamily,
+                        fontSize = 34.sp,
+                        lineHeight = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (card.bodyText.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            card.bodyText,
+                            color = theme.mutedColor,
+                            fontFamily = theme.fontFamily,
+                            fontSize = 17.sp,
+                            lineHeight = 24.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            if (card.audioUri == null) {
+                Text(
+                    "Noch keine Aufnahme – im Editor aufnehmen.",
+                    color = theme.mutedColor,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            } else if (showActionPill) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(theme.accentColor)
+                        .padding(horizontal = 32.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        "▶ Anhören",
+                        color = theme.onAccentColor,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(52.dp))
+            }
         }
 
         CardType.TEXT -> Column(

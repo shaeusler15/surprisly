@@ -3,6 +3,8 @@
 
     <!-- Only for the optional update check against GitHub Releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only for recording voice-note cards. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"

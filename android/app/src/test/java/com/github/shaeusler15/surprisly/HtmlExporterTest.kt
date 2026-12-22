@@ -55,6 +55,41 @@ class HtmlExporterTest {
     }
 
     @Test
+    fun `voice notes are embedded as audio data uris`() {
+        val card = StoryCard(
+            CardType.VOICE,
+            headline = "Für dich",
+            audioUri = "card-1.m4a",
+        )
+        val surprise = Surprise(title = "Stimme", cards = listOf(card))
+        val dataUri = "data:audio/mp4;base64,AAAAabc123"
+
+        val html = HtmlExporter.export(
+            surprise,
+            audioDataUris = mapOf(card.id to dataUri),
+        )
+
+        assertTrue(html.contains("""<audio class="voice-audio" controls"""))
+        assertTrue(html.contains("""src="$dataUri""""))
+        assertFalse(html.contains("Sprachnachricht folgt"))
+        assertFalse(html.contains("http://"))
+        assertFalse(html.contains("https://"))
+    }
+
+    @Test
+    fun `voice card without recording renders a placeholder`() {
+        val surprise = Surprise(
+            title = "Stimme",
+            cards = listOf(StoryCard(CardType.VOICE, headline = "Für dich")),
+        )
+
+        val html = HtmlExporter.export(surprise)
+
+        assertTrue(html.contains("Sprachnachricht folgt"))
+        assertFalse(html.contains("<audio"))
+    }
+
+    @Test
     fun `file name is a safe slug`() {
         assertEquals("fuer-dich.html", HtmlExporter.fileName(demoSurprises().first()))
         assertEquals(
