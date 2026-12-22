@@ -71,7 +71,10 @@ object HtmlExporter {
   }
   .story {
     position: relative; width: 100%; max-width: 448px; height: 100dvh;
-    background: linear-gradient(160deg, $gradient);
+    background:
+      radial-gradient(420px 420px at 110% -10%, ${theme.accentColor.toCss()}33, transparent 65%),
+      radial-gradient(360px 360px at -20% 110%, #ffffff40, transparent 65%),
+      linear-gradient(160deg, $gradient);
     overflow: hidden; user-select: none; -webkit-user-select: none;
   }
   @media (min-width: 640px) {
@@ -83,10 +86,18 @@ object HtmlExporter {
     display: flex; gap: 6px; padding: max(16px, env(safe-area-inset-top)) 16px 0;
   }
   .segment {
-    flex: 1; height: 4px; border-radius: 999px;
-    background: ${theme.textColor.toCss()}; opacity: .22; transition: opacity .3s;
+    flex: 1; height: 5px; border-radius: 999px;
+    background: ${theme.textColor.toCss()}; opacity: .22;
+    transition: opacity .3s, background .3s;
+    box-shadow: 0 1px 4px rgba(0,0,0,.12);
   }
   .segment.done { background: ${theme.accentColor.toCss()}; opacity: 1; }
+  .counter {
+    position: absolute; right: 16px; bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 20; border-radius: 999px; padding: 5px 12px;
+    background: ${theme.textColor.toCss()}29; color: ${theme.textColor.toCss()};
+    font-size: 13px; font-weight: 600; backdrop-filter: blur(4px);
+  }
   .card {
     position: absolute; inset: 0; display: none; flex-direction: column;
     padding: 64px 28px max(32px, env(safe-area-inset-bottom));
@@ -96,19 +107,27 @@ object HtmlExporter {
   @media (prefers-reduced-motion: reduce) { .card.active { animation: none; } }
   .center { align-items: center; justify-content: center; text-align: center; gap: 20px; }
   .left { justify-content: center; gap: 14px; }
-  .emoji { font-size: 56px; }
-  h1 { font-size: 34px; line-height: 1.18; text-wrap: balance; }
-  p { font-size: 17px; line-height: 1.5; color: ${theme.mutedColor.toCss()}; }
+  .emoji { font-size: 64px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.18)); animation: float 3.2s ease-in-out infinite; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @media (prefers-reduced-motion: reduce) { .emoji { animation: none; } }
+  h1 { font-size: clamp(30px, 8.5vw, 38px); line-height: 1.16; text-wrap: balance; letter-spacing: -0.01em; }
+  p { font-size: 17px; line-height: 1.55; color: ${theme.mutedColor.toCss()}; max-width: 34ch; }
+  .left p { max-width: none; }
   .btn {
+    position: relative; z-index: 20;
     margin-top: 12px; border: 0; cursor: pointer; border-radius: 999px;
     padding: 16px 40px; font: inherit; font-size: 18px; font-weight: 600;
     background: ${theme.accentColor.toCss()}; color: ${theme.onAccentColor.toCss()};
-    box-shadow: 0 10px 24px rgba(0,0,0,.18);
+    box-shadow: 0 12px 28px rgba(0,0,0,.22);
+    transition: transform .15s ease, box-shadow .15s ease;
   }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 16px 32px rgba(0,0,0,.24); }
   .btn:active { transform: scale(.95); }
   .hint { font-size: 14px; }
   .image {
-    flex: 1; min-height: 0; border-radius: 24px; box-shadow: 0 16px 36px rgba(0,0,0,.22);
+    flex: 1; min-height: 0; border-radius: 28px; overflow: hidden;
+    border: 4px solid rgba(255,255,255,.55);
+    box-shadow: 0 20px 44px rgba(0,0,0,.26);
     background: linear-gradient(180deg, #312e81, #be185d 55%, #f97316);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     color: rgba(255,255,255,.9); font-size: 64px;
@@ -116,7 +135,10 @@ object HtmlExporter {
   .image small { font-size: 13px; }
   .image img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .text-image { gap: 20px; }
-  .voice-audio { position: relative; z-index: 20; width: 100%; max-width: 340px; margin-top: 8px; }
+  .voice-audio {
+    position: relative; z-index: 20; width: 100%; max-width: 340px; margin-top: 8px;
+    border-radius: 999px; box-shadow: 0 12px 28px rgba(0,0,0,.20);
+  }
   .tap-zones { position: absolute; inset: 0; z-index: 10; display: flex; }
   .tap-zones div:first-child { width: 35%; }
   .tap-zones div:last-child { flex: 1; }
@@ -127,6 +149,7 @@ object HtmlExporter {
 <main class="story" id="story" aria-label="${escapeHtml(surprise.title)}">
   <div class="progress" aria-hidden="true">$segments</div>
 $cards
+  <div class="counter" id="counter" aria-hidden="true">1 / ${surprise.cards.size}</div>
   <div class="tap-zones"><div id="tap-prev"></div><div id="tap-next"></div></div>
   <canvas id="confetti"></canvas>
 </main>
@@ -140,6 +163,7 @@ $cards
     index = Math.max(0, Math.min(next, cards.length - 1));
     cards.forEach(function (card, i) { card.classList.toggle('active', i === index); });
     segments.forEach(function (segment, i) { segment.classList.toggle('done', i <= index); });
+    document.getElementById('counter').textContent = (index + 1) + ' / ' + cards.length;
     if (cards[index].dataset.type === 'finale') confetti();
   }
   function next() { show(index + 1); }

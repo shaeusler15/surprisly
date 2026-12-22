@@ -62,6 +62,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -107,8 +110,24 @@ class MainActivity : ComponentActivity() {
                 colorScheme = lightColorScheme(
                     primary = Color(0xFFE11D48),
                     onPrimary = Color.White,
+                    primaryContainer = Color(0xFFFFE4E6),
+                    onPrimaryContainer = Color(0xFF881337),
+                    secondary = Color(0xFFEA580C),
+                    onSecondary = Color.White,
+                    secondaryContainer = Color(0xFFFFEDD5),
+                    onSecondaryContainer = Color(0xFF7C2D12),
                     background = Color(0xFFFFF7ED),
+                    onBackground = Color(0xFF431407),
                     surface = Color.White,
+                    onSurface = Color(0xFF431407),
+                    surfaceVariant = Color(0xFFFFE4E6),
+                    onSurfaceVariant = Color(0xFF9F1239),
+                    outline = Color(0xFFFECDD3),
+                ),
+                shapes = Shapes(
+                    small = RoundedCornerShape(12.dp),
+                    medium = RoundedCornerShape(20.dp),
+                    large = RoundedCornerShape(28.dp),
                 ),
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -307,8 +326,12 @@ private fun DashboardScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showNewDialog = true }) {
-                Text("＋", fontSize = 24.sp)
+            ExtendedFloatingActionButton(
+                onClick = { showNewDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Text("＋  Neue Überraschung", fontWeight = FontWeight.SemiBold)
             }
         },
     ) { padding ->
@@ -364,8 +387,8 @@ private fun DashboardScreen(
             }
             item {
                 Text(
-                    "Meine Überraschungen",
-                    style = MaterialTheme.typography.titleLarge,
+                    "Meine Überraschungen 🎁",
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
@@ -392,10 +415,33 @@ private fun DashboardScreen(
 
             if (surprises.isEmpty()) {
                 item {
-                    Text(
-                        "Noch nichts hier. Tippe auf ＋ und erstelle deine erste Überraschung.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    Card(
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("🎁", fontSize = 44.sp)
+                            Text(
+                                "Noch nichts hier",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Tippe auf „＋ Neue Überraschung“ und der Assistent " +
+                                    "hilft dir beim ersten Geschenk.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -404,15 +450,23 @@ private fun DashboardScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onOpen(surprise.id) },
+                    shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                 ) {
+                    // Theme gradient strip on top of each card.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .background(Brush.horizontalGradient(surprise.theme.gradient)),
+                    )
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(Brush.verticalGradient(surprise.theme.gradient)),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -781,7 +835,7 @@ private fun EditorScreen(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Stimmung / Theme", fontWeight = FontWeight.SemiBold)
+                Text("🎨 Stimmung / Theme", fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(SurpriseThemes, key = { it.slug }) { theme ->
                         FilterChip(
@@ -848,9 +902,13 @@ private fun EditorScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Karten (${surprise.cards.size}) — antippen zum Bearbeiten, " +
-                        "lange drücken und ziehen zum Sortieren",
+                    "🃏 Karten (${surprise.cards.size})",
                     fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Antippen zum Bearbeiten, lange drücken und ziehen zum Sortieren.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(surprise.cards, key = { _, card -> card.id }) { index, card ->
@@ -1291,6 +1349,23 @@ private fun StoryPreview(
             .clip(if (fullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp))
             .background(Brush.verticalGradient(theme.gradient)),
     ) {
+        // Soft decorative light circles behind the card content.
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(220.dp)
+                .graphicsLayer { translationX = 70f; translationY = -70f }
+                .clip(CircleShape)
+                .background(theme.accentColor.copy(alpha = 0.14f)),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .size(180.dp)
+                .graphicsLayer { translationX = -60f; translationY = 60f }
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.18f)),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1427,6 +1502,23 @@ private fun StoryPreview(
                     fontSize = 17.sp,
                 )
             }
+        }
+
+        // Card counter chip, bottom right.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(theme.textColor.copy(alpha = 0.16f))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        ) {
+            Text(
+                "${index + 1} / ${surprise.cards.size}",
+                color = theme.textColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
 
         if (onClose != null) {
